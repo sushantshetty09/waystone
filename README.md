@@ -1,16 +1,16 @@
-# Waystone
+<h1 align="center"><img src="docs/logo.svg" height="56" alt="Waystone logo" align="absmiddle"> Waystone</h1>
 
 Live freight tracking, marked every 30 km.
 
 Send a driver a link. The driver taps **Start trip** on their phone, and Waystone follows the truck, splits the route into 30 km segments, and warns dispatch when a truck stops, drops offline or runs late.
 
-<p align="center"><img src="docs/logo.svg" width="96" height="96" alt="Waystone logo"></p>
 
 ## Screenshots
 
 | Control tower | Tracking | Staff sign-in |
 | --- | --- | --- |
 | ![Control tower](docs/screenshots/control-tower.png) | ![Tracking](docs/screenshots/tracking.png) | ![Sign in](docs/screenshots/sign-in.png) |
+
 
 ## What it does
 
