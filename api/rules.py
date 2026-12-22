@@ -1,5 +1,5 @@
 """
-Rule Engine for Astra Flow.
+Rule Engine for Waystone.
 Background task that checks all active shipments every 60 seconds.
 Implements 5 rules: offline detection, stopped 45min, stopped 2hr, delay risk, back online.
 """
@@ -11,7 +11,7 @@ from datetime import datetime, timedelta, timezone
 from predictor import predict_location, calculate_avg_speed, haversine_distance
 from weather import get_weather, check_traffic
 
-logger = logging.getLogger("astra.rules")
+logger = logging.getLogger("waystone.rules")
 
 
 class RuleEngine:

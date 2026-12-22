@@ -6,6 +6,9 @@ import { supabase } from "@/lib/supabase";
 import { apiGet, apiPost } from "@/lib/api";
 import { getSocket } from "@/lib/socket";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import Logo from "@/components/ui/Logo";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 
 const TrackingMap = dynamic(() => import("@/components/MapView"), { ssr: false });
 
@@ -94,6 +97,7 @@ export default function TrackingPage() {
     type: "offline" | "online";
     time: string;
   } | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const prevStatus = useRef<string>("");
 
   const loadData = useCallback(async () => {
@@ -103,6 +107,7 @@ export default function TrackingPage() {
       );
 
       setShipment(data.shipment);
+      setLoadFailed(false);
       setSegments(data.segments);
       setRouteGeometry(data.route_geometry);
       if (data.last_location) setLastPing(data.last_location);
@@ -148,6 +153,7 @@ export default function TrackingPage() {
       }
     } catch (err) {
       console.error("Failed to load shipment:", err);
+      setLoadFailed(true);
     }
   }, [trackingId]);
 
@@ -251,26 +257,10 @@ export default function TrackingPage() {
     return `${Math.floor(secs / 3600)}h ago`;
   }
 
-  function getWeatherEmoji(code: number) {
-    if (code === 0 || code === 1) return "☀️";
-    if (code === 2 || code === 3) return "☁️";
-    if (code >= 45 && code <= 48) return "🌫️";
-    if (code >= 51 && code <= 67) return "🌧️";
-    if (code >= 71 && code <= 86) return "🌨️";
-    if (code >= 95) return "⛈️";
-    return "🌤️";
-  }
-
-  function getSegmentStatus(seg: Segment): string {
-    if (seg.exited_at) return "completed";
-    if (seg.entered_at) return "in-progress";
-    return "not-reached";
-  }
-
-  function getSegmentStatusLabel(seg: Segment): string {
-    if (seg.exited_at) return "Completed";
-    if (seg.entered_at) return "In Progress";
-    return "Not Reached";
+  function segmentState(seg: Segment): { label: string; tone: string } {
+    if (seg.exited_at) return { label: "Done", tone: "good" };
+    if (seg.entered_at) return { label: "Now", tone: "info" };
+    return { label: "Ahead", tone: "" };
   }
 
   const currentSegmentIdx = segments.findIndex(
@@ -278,271 +268,120 @@ export default function TrackingPage() {
   );
 
   if (!shipment) {
-    return <div className="loading-state">Loading shipment…</div>;
+    if (!loadFailed) return <div className="loading-state">Loading shipment…</div>;
+    return (
+      <div className="loading-state">
+        <div className="max-w-sm px-6 text-center">
+          <h1 className="title !text-3xl text-[var(--text)]">We couldn&apos;t load {trackingId}</h1>
+          <p className="mt-3">Check the tracking ID, or try again in a minute if the server is starting up.</p>
+          <div className="mt-6 flex justify-center gap-3">
+            <button type="button" onClick={loadData} className="btn btn-primary">Try again</button>
+            <Link href="/dashboard" className="btn btn-outline">Control tower</Link>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const isOnline = shipment.status === "active";
   const isOffline = shipment.status === "offline";
+  const canStop = shipment.status !== "stopped" && shipment.status !== "delivered";
+  const statusText = isOnline ? "Live" : isOffline ? "Offline, position predicted" : shipment.status.charAt(0).toUpperCase() + shipment.status.slice(1);
+  const statusTone = isOnline ? "good" : isOffline ? "bad" : shipment.status === "pending" ? "warn" : "";
+  const eta = shipment.estimated_arrival
+    ? new Date(shipment.estimated_arrival).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+    : "–";
+  const doneCount = segments.filter((s) => s.exited_at).length;
 
   return (
-    <>
-      {/* Status Banner */}
-      {banner && (
-        <div className={`status-banner ${banner.type}`}>
-          {banner.type === "offline"
-            ? `⚠ Driver offline since ${banner.time}. Location is being predicted.`
-            : `✓ Driver reconnected at ${banner.time}.`}
-        </div>
-      )}
-
-      <div
-        className="shipment-layout"
-        style={{ marginTop: banner ? "36px" : 0 }}
-      >
-        {/* Left Panel */}
-        <div className="shipment-panel">
-          {/* Shipment Info */}
-          <div className="shipment-panel-section">
-            <h3>Shipment Info</h3>
-            <div className="info-row">
-              <span className="label">Tracking ID</span>
-              <span className="value">{shipment.tracking_id}</span>
-            </div>
-            <div className="info-row">
-              <span className="label">Driver</span>
-              <span className="value">
-                {shipment.driver_name || "—"} ·{" "}
-                {shipment.driver_phone}
-              </span>
-            </div>
-            <div className="info-row">
-              <span className="label">Route</span>
-              <span
-                style={{
-                  fontSize: "12px",
-                  textAlign: "right",
-                  maxWidth: "180px",
-                }}
-              >
-                {shipment.origin.split(",")[0]} →{" "}
-                {shipment.destination.split(",")[0]}
-              </span>
-            </div>
-            <div className="info-row">
-              <span className="label">Status</span>
-              <span className={`badge badge-${shipment.status}`}>
-                {shipment.status}
-              </span>
-            </div>
-            <div className="info-row">
-              <span className="label">ETA</span>
-              <span className="value">
-                {shipment.estimated_arrival
-                  ? new Date(
-                      shipment.estimated_arrival
-                    ).toLocaleString("en-IN", {
-                      day: "numeric",
-                      month: "short",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  : "—"}
-              </span>
-            </div>
-            <div className="info-row">
-              <span className="label">Last Updated</span>
-              <span className="value">
-                {lastPing
-                  ? formatTimeAgo(lastPing.recorded_at)
-                  : "—"}
-              </span>
-            </div>
-          </div>
-
-          {/* Status Bar */}
-          <div className="shipment-panel-section">
-            <div className="status-indicator">
-              <span
-                className={`status-dot ${
-                  isOnline ? "online" : "offline"
-                }`}
-              />
-              {isOnline && "Online — Live tracking active"}
-              {isOffline && "Offline — Predicting location"}
-              {!isOnline && !isOffline && shipment.status}
-            </div>
-            {shipment.status !== "stopped" &&
-              shipment.status !== "delivered" && (
-                <button
-                  className="btn btn-danger btn-sm"
-                  onClick={handleStopTracking}
-                  style={{ marginTop: "10px" }}
-                >
-                  Stop Tracking
-                </button>
-              )}
-          </div>
-
-          {/* Route Segments */}
-          <div
-            className="shipment-panel-section"
-            style={{ flex: 1, overflow: "auto" }}
-          >
-            <h3>Route Segments</h3>
-            <table
-              className="data-table"
-              style={{ fontSize: "12px" }}
-            >
-              <thead>
-                <tr>
-                  <th style={{ padding: "6px 8px" }}>Seg</th>
-                  <th style={{ padding: "6px 8px" }}>Dist</th>
-                  <th style={{ padding: "6px 8px" }}>Speed</th>
-                  <th style={{ padding: "6px 8px" }}>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {segments.map((seg) => (
-                  <tr
-                    key={seg.id}
-                    className={
-                      seg.segment_index === currentSegmentIdx
-                        ? "segment-row current"
-                        : ""
-                    }
-                  >
-                    <td
-                      style={{
-                        padding: "6px 8px",
-                        fontFamily: "var(--font-data)",
-                      }}
-                    >
-                      {seg.segment_index + 1}
-                    </td>
-                    <td
-                      style={{
-                        padding: "6px 8px",
-                        fontFamily: "var(--font-data)",
-                      }}
-                    >
-                      {seg.distance_km} km
-                    </td>
-                    <td
-                      style={{
-                        padding: "6px 8px",
-                        fontFamily: "var(--font-data)",
-                      }}
-                    >
-                      {seg.avg_speed_kmh
-                        ? `${seg.avg_speed_kmh} km/h`
-                        : "—"}
-                    </td>
-                    <td style={{ padding: "6px 8px" }}>
-                      <span
-                        className={`segment-status ${getSegmentStatus(
-                          seg
-                        )}`}
-                      >
-                        {getSegmentStatusLabel(seg)}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Alerts Feed */}
-          <div
-            className="shipment-panel-section"
-            style={{ maxHeight: "250px", overflow: "auto" }}
-          >
-            <h3>Alerts</h3>
-            {alerts.length === 0 && (
-              <p
-                style={{
-                  fontSize: "12px",
-                  color: "var(--text-muted)",
-                }}
-              >
-                No alerts
-              </p>
-            )}
-            {alerts.map((a) => (
-              <div
-                key={a.id}
-                className={`alert-item ${
-                  !a.resolved ? "alert-unresolved" : ""
-                }`}
-              >
-                <div className={`alert-dot ${a.severity}`} />
-                <div className="alert-content">
-                  <div
-                    className="alert-message"
-                    style={{ fontSize: "12px" }}
-                  >
-                    {a.message}
-                  </div>
-                  <div className="alert-meta">
-                    {formatTimeAgo(a.created_at)}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+    <div className="shipment-layout">
+      <div className="shipment-panel">
+        <div className="flex h-16 items-center justify-between pl-6 pr-4">
+          <Link href="/dashboard" aria-label="Back to control tower"><Logo /></Link>
+          <ThemeToggle />
         </div>
 
-        {/* Map Area */}
-        <div className="shipment-map">
-          <TrackingMap
-            shipment={shipment}
-            routeGeometry={routeGeometry}
-            segments={segments}
-            lastPing={lastPing}
-            predictionTrail={predictionTrail}
-            locationHistory={locationHistory}
-            isOnline={isOnline}
-          />
+        {banner && (
+          <div role="status" className={`notice ${banner.type === "offline" ? "bad" : "good"} !rounded-none !px-6`}>
+            {banner.type === "offline"
+              ? `Driver offline since ${banner.time}. The map shows a predicted position.`
+              : `Driver back online at ${banner.time}.`}
+          </div>
+        )}
 
-          {/* Weather Widget */}
-          {weather && (
-            <div className="weather-widget" style={{ position: "absolute", bottom: "20px", left: "20px", zIndex: 1000, background: "rgba(11, 15, 25, 0.9)", border: "1px solid var(--border)", borderRadius: "12px", padding: "16px", backdropFilter: "blur(8px)", minWidth: "250px", boxShadow: "0 8px 32px rgba(0,0,0,0.5)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-                  <span style={{ fontSize: "32px", lineHeight: 1 }}>
-                    {getWeatherEmoji(weather.weather_code)}
-                  </span>
-                  <div>
-                    <div style={{ fontWeight: "600", fontSize: "16px", color: "var(--text)" }}>{weather.description}</div>
-                    <div style={{ fontSize: "11px", color: "var(--text-muted)", marginTop: "2px" }}>Weather as of {weather.fetchTime}</div>
-                  </div>
-                </div>
-              </div>
-              
-              {weather.is_severe && (
-                <div style={{ display: "inline-block", background: "rgba(248, 81, 73, 0.15)", border: "1px solid #f85149", color: "#f85149", padding: "4px 8px", borderRadius: "4px", fontSize: "10px", fontWeight: "bold", marginBottom: "12px", animation: "pulse 2s infinite", letterSpacing: "0.5px" }}>
-                  ⚠ SEVERE WEATHER WARNING
-                </div>
-              )}
+        <section>
+          <span className={`status ${statusTone}`}>{statusText}</span>
+          <h1 className="mt-2 text-[30px] font-black leading-[1.05] tracking-[-0.04em]">
+            {shipment.origin.split(",")[0]} to {shipment.destination.split(",")[0]}
+          </h1>
+          <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
+            <dt className="text-[var(--text-muted)]">Arrives</dt><dd className="font-bold">{eta}</dd>
+            <dt className="text-[var(--text-muted)]">Last position</dt><dd>{lastPing ? formatTimeAgo(lastPing.recorded_at) : "None yet"}</dd>
+            <dt className="text-[var(--text-muted)]">Driver</dt><dd>{shipment.driver_name || "Not named"}, <a className="text-link" href={`tel:${shipment.driver_phone}`}>{shipment.driver_phone}</a></dd>
+            <dt className="text-[var(--text-muted)]">Tracking ID</dt><dd className="font-mono">{shipment.tracking_id}</dd>
+          </dl>
+          {canStop && <button type="button" className="btn btn-outline btn-sm mt-5" onClick={handleStopTracking}>Stop tracking</button>}
+        </section>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12px", color: "var(--text-muted)" }}>
-                <div><span style={{ color: "var(--text)" }}>Wind:</span> {weather.wind_kmh} km/h</div>
-                <div><span style={{ color: "var(--text)" }}>Precip:</span> {weather.precipitation_mm} mm</div>
-                <div style={{ gridColumn: "span 2" }}>
-                  <span style={{ color: "var(--text)" }}>Rain chance (next 2h):</span> {weather.rain_chance_next_2hr}%
-                </div>
+        {weather && (
+          <section>
+            <h2 className="text-lg font-extrabold tracking-[-0.03em]">Weather at the truck</h2>
+            {weather.is_severe && <p className="notice bad mt-3">Severe weather warning</p>}
+            <p className="mt-2 text-[15px]">
+              <strong>{weather.description}</strong>. Wind {weather.wind_kmh} km/h, rain {weather.precipitation_mm} mm,
+              {" "}{weather.rain_chance_next_2hr}% chance of rain in the next 2 hours.
+            </p>
+            <p className="mt-1 text-[13px] text-[var(--text-muted)]">Checked at {weather.fetchTime}</p>
+          </section>
+        )}
+
+        <section>
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 className="text-lg font-extrabold tracking-[-0.03em]">Segments</h2>
+            <span className="text-sm text-[var(--text-muted)]">{doneCount} of {segments.length} done</span>
+          </div>
+          <ol className="mt-3">
+            {segments.map((seg, i) => {
+              const state = segmentState(seg);
+              const current = i === currentSegmentIdx;
+              return (
+                <li key={seg.id} className={`-mx-3 grid grid-cols-[34px_1fr_auto_64px] items-center gap-3 rounded-md px-3 py-2 text-[15px] ${current ? "bg-[var(--surface-elevated)] font-bold" : ""}`}>
+                  <span className={`flex h-[34px] w-[28px] items-end justify-center rounded-t-full border-[1.5px] border-[#17191b] pb-0.5 text-[13px] font-black text-[#17191b] ${seg.entered_at ? "bg-[#f6be00]" : "bg-white"}`}>{seg.segment_index + 1}</span>
+                  <span className="tabular-nums">{seg.distance_km} km</span>
+                  <span className="tabular-nums text-[var(--text-muted)]">{seg.avg_speed_kmh ? `${seg.avg_speed_kmh} km/h` : ""}</span>
+                  <span className={`status ${state.tone}`}>{state.label}</span>
+                </li>
+              );
+            })}
+          </ol>
+        </section>
+
+        <section>
+          <h2 className="text-lg font-extrabold tracking-[-0.03em]">Alerts</h2>
+          {alerts.length === 0 && <p className="mt-2 text-[15px] text-[var(--text-muted)]">Nothing to report on this trip.</p>}
+          {alerts.map((a) => (
+            <div key={a.id} className={`border-b border-[var(--border)] py-3 last:border-0 ${a.resolved ? "opacity-70" : ""}`}>
+              <div className="flex items-baseline justify-between gap-3">
+                <span className={`status ${a.severity === "critical" ? "bad" : a.severity === "warning" ? "warn" : "info"}`}>{a.severity.charAt(0).toUpperCase() + a.severity.slice(1)}</span>
+                <span className="text-[13px] text-[var(--text-muted)]">{formatTimeAgo(a.created_at)}</span>
               </div>
+              <p className="mt-1 text-[15px] leading-snug">{a.message}</p>
             </div>
-          )}
-        </div>
+          ))}
+        </section>
       </div>
-      <style jsx>{`
-        @keyframes pulse {
-          0% { opacity: 1; }
-          50% { opacity: 0.6; }
-          100% { opacity: 1; }
-        }
-      `}</style>
-    </>
+
+      <div className="shipment-map">
+        <TrackingMap
+          shipment={shipment}
+          routeGeometry={routeGeometry}
+          segments={segments}
+          lastPing={lastPing}
+          predictionTrail={predictionTrail}
+          locationHistory={locationHistory}
+          isOnline={isOnline}
+        />
+      </div>
+    </div>
   );
 }

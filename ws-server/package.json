@@ -1,7 +1,7 @@
 {
-  "name": "astra-flow-ws",
+  "name": "waystone-ws",
   "version": "1.0.0",
-  "description": "Astra Flow WebSocket relay server",
+  "description": "Waystone WebSocket relay server",
   "main": "index.js",
   "scripts": {
     "start": "node index.js",

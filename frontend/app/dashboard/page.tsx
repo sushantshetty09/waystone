@@ -1,37 +1,32 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import { apiGet } from "@/lib/api";
-import { useTheme } from "@/components/ui/ThemeProvider";
-import { SkeletonCard, SkeletonTable } from "@/components/ui/SkeletonLoader";
-import AstraChat from "@/components/ui/AstraChat";
-import HealthScore from "@/components/ui/HealthScore";
+import Logo from "@/components/ui/Logo";
+import ThemeToggle from "@/components/ui/ThemeToggle";
+import { SkeletonTable } from "@/components/ui/SkeletonLoader";
+import AssistantChat from "@/components/ui/AssistantChat";
 import WarRoom from "@/components/ui/WarRoom";
 import dynamic from "next/dynamic";
 const DashboardMap = dynamic(() => import("@/components/ui/DashboardMap"), {
   ssr: false,
   loading: () => <MapSkeleton />,
 });
-import {
-  LayoutDashboard, Package, Truck, Map, BarChart2, Bell, Settings,
-  Sun, Moon, Search, AlertTriangle, Plus, Eye, Sparkles, Leaf,
-  ChevronLeft, ChevronRight, TrendingUp, TrendingDown, X, Loader2,
-  ArrowRight, Home,
-} from "lucide-react";
+import { AlertTriangle, Bell, LayoutDashboard, Map, Menu, Package, PanelLeftClose, PanelLeftOpen, Plus, Search, X } from "lucide-react";
 
 interface DashboardStats { active_shipments: number; offline_drivers: number; alerts_today: number; on_time_rate: number; }
 interface Shipment { id: string; tracking_id: string; driver_name: string; driver_phone: string; origin: string; destination: string; status: string; estimated_arrival: string; delay_risk: string; created_at: string; }
 interface Alert { id: string; shipment_id: string; type: string; message: string; severity: string; resolved: boolean; created_at: string; shipments?: { tracking_id: string }; }
 
-const statusColors: Record<string, string> = {
-  active: "bg-blue-500/10 text-blue-400", pending: "bg-amber-500/10 text-amber-400",
-  delivered: "bg-emerald-500/10 text-emerald-400", offline: "bg-red-500/10 text-red-400",
-  stopped: "bg-gray-500/10 text-gray-400",
+const STATUS: Record<string, { label: string; tone: string }> = {
+  active: { label: "In transit", tone: "good" },
+  pending: { label: "Pending", tone: "warn" },
+  delivered: { label: "Delivered", tone: "info" },
+  offline: { label: "Offline", tone: "bad" },
+  stopped: { label: "Stopped", tone: "" },
 };
 
 function calcDelayScore(s: Shipment): number {
@@ -48,10 +43,10 @@ function calcDelayScore(s: Shipment): number {
   return Math.min(base, 45);
 }
 
-function delayScoreBadge(score: number) {
-  if (score <= 30) return { label: "On Track", cls: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20" };
-  if (score <= 60) return { label: "At Risk", cls: "bg-amber-500/10 text-amber-400 border-amber-500/20" };
-  return { label: "Critical", cls: "bg-red-500/10 text-red-400 border-red-500/20" };
+function riskBand(score: number): { label: string; tone: string } {
+  if (score <= 30) return { label: "On track", tone: "good" };
+  if (score <= 60) return { label: "At risk", tone: "warn" };
+  return { label: "Critical", tone: "bad" };
 }
 
 function calcCO2(s: Shipment): number {
@@ -62,37 +57,36 @@ function calcCO2(s: Shipment): number {
   return Math.round(distKm * weightKg * 0.00021 * 100) / 100;
 }
 
-const sidebarItems = [
+const NAV_ITEMS = [
   { icon: LayoutDashboard, label: "Overview", id: "section-overview" },
+  { icon: Map, label: "Fleet map", id: "section-map" },
   { icon: Package, label: "Shipments", id: "section-shipments" },
-  { icon: Truck, label: "Fleet", id: "section-map" },
-  { icon: Map, label: "Routes", id: "section-map" },
-  { icon: BarChart2, label: "Analytics", id: "section-overview" },
   { icon: Bell, label: "Alerts", id: "section-alerts" },
-  { icon: Settings, label: "Settings", id: "section-overview" },
 ];
 
+const MAP_FILTERS = [
+  { id: "all", label: "All" },
+  { id: "at-risk", label: "At risk" },
+  { id: "delayed", label: "Delayed" },
+] as const;
+
 function MapSkeleton() {
-  return (
-    <div className="h-[260px] md:h-[340px] lg:h-[420px] w-full bg-[#1F2937] rounded-xl">
-      <div className="h-full w-full bg-[linear-gradient(90deg,#1F2937_0%,#374151_50%,#1F2937_100%)] bg-[length:200%_100%] animate-[shimmer_1.5s_infinite]" />
-    </div>
-  );
+  return <div className="skeleton h-full w-full" />;
 }
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { theme, toggle } = useTheme();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [shipments, setShipments] = useState<Shipment[]>([]);
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [alertFilter, setAlertFilter] = useState("all");
   const [now, setNow] = useState(new Date());
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [warRoomOpen, setWarRoomOpen] = useState(false);
-  const [astraPrompt, setAstraPrompt] = useState<string | undefined>();
+  const [assistantPrompt, setAssistantPrompt] = useState<string | undefined>();
   const [searchQuery, setSearchQuery] = useState("");
   const [mapFilter, setMapFilter] = useState<"all" | "at-risk" | "delayed">("all");
   const [fitAllTrigger, setFitAllTrigger] = useState(0);
@@ -126,7 +120,8 @@ export default function DashboardPage() {
       setStats(statsData);
       setShipments(shipmentsData.shipments);
       setAlerts(alertsData.alerts);
-    } catch (err) { console.error("Failed to load dashboard:", err); }
+      setLoadFailed(false);
+    } catch (err) { console.error("Failed to load dashboard:", err); setLoadFailed(true); }
     finally { setLoading(false); }
   }, []);
 
@@ -141,8 +136,6 @@ export default function DashboardPage() {
     return () => { clearInterval(clock); clearInterval(data); supabase.removeChannel(channel); };
   }, [loadData]);
 
-
-
   const filteredAlerts = alertFilter === "all" ? alerts : alerts.filter((a) => a.severity === alertFilter);
   const filteredShipments = searchQuery ? shipments.filter((s) =>
     s.tracking_id.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -153,227 +146,209 @@ export default function DashboardPage() {
 
   const totalCO2 = shipments.reduce((sum, s) => sum + calcCO2(s), 0);
 
+  const unresolvedCount = alerts.filter((a) => !a.resolved).length;
+
+  function goTo(id: string) {
+    setActiveSection(id);
+    setSidebarOpen(false);
+    document.getElementById(id)?.scrollIntoView({ block: "start" });
+  }
+
+  function askAbout(s: Shipment, score: number) {
+    setAssistantPrompt(`Shipment ${s.tracking_id} from ${s.origin} to ${s.destination} via ${s.driver_name || "Unknown"}. Delay risk score: ${score}/100. Status: ${s.status}. Diagnose root cause and give 3 actionable recommendations.`);
+  }
+
   function formatETA(ts: string) { if (!ts) return "\u2014"; return new Date(ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }); }
   function truncate(str: string, n: number) { if (!str) return ""; const p = str.split(","); return p[0].length > n ? p[0].slice(0, n) + "\u2026" : p[0]; }
   function timeAgo(ts: string) { if (!ts) return ""; const d = (now.getTime() - new Date(ts).getTime()) / 1000; if (d < 60) return `${Math.floor(d)}s ago`; if (d < 3600) return `${Math.floor(d / 60)}m ago`; return `${Math.floor(d / 3600)}h ago`; }
 
   if (!mounted) return null;
 
+  const kpis = [
+    { label: "Active shipments", value: stats?.active_shipments },
+    { label: "Offline drivers", value: stats?.offline_drivers, bad: (stats?.offline_drivers ?? 0) > 0 },
+    { label: "Alerts today", value: stats?.alerts_today },
+    { label: "On-time rate", value: stats && `${stats.on_time_rate}%` },
+    { label: "CO₂, rough estimate", value: stats && `${(totalCO2 / 1000).toFixed(1)} t` },
+  ];
+
+  const searchField = (id: string, className: string) => (
+    <div className={`relative ${className}`}>
+      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]" />
+      <input
+        id={id}
+        type="search"
+        aria-label="Search shipments"
+        placeholder="ID, driver or place"
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        className="field !min-h-[40px] !py-2 !pl-9 !text-[15px]"
+      />
+    </div>
+  );
+
+  const navList = (collapsed: boolean) => (
+    <nav aria-label="Control tower" className="flex-1 space-y-1 p-3">
+      {NAV_ITEMS.map((item) => {
+        const active = activeSection === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => goTo(item.id)}
+            title={collapsed ? item.label : undefined}
+            aria-label={item.label}
+            aria-current={active ? "true" : undefined}
+            className={`flex min-h-[44px] w-full items-center gap-3 rounded-md px-3 text-[15px] font-semibold ${collapsed ? "justify-center" : ""} ${active ? "bg-[#f6be00] text-[#17191b]" : "text-[#bdc3c1] hover:bg-white/10 hover:text-white"}`}
+          >
+            <item.icon className="h-[18px] w-[18px] flex-shrink-0" />
+            {!collapsed && <span>{item.label}</span>}
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
     <>
-    <div
-      className="dashboard-root h-screen overflow-hidden bg-[var(--bg)] grid grid-rows-[64px_1fr] grid-cols-1 lg:[grid-template-columns:var(--sidebar-w)_1fr]"
-      style={
-        {
-          ["--sidebar-w" as any]: sidebarCollapsed ? "64px" : "240px",
-        } as CSSProperties
-      }
-    >
-      {/* Sidebar - Desktop */}
-      <aside className="hidden lg:flex flex-col border-r border-[var(--border)] bg-[var(--surface)] transition-[width] duration-250 w-full row-span-2">
-        <div className={`flex items-center h-[63px] border-b border-[var(--border)] overflow-hidden transition-all duration-250 ${sidebarCollapsed ? 'px-4 justify-center' : 'px-4'}`}>
-          <div className="relative h-14 flex-shrink-0 transition-all duration-250" style={{ width: sidebarCollapsed ? '56px' : '220px' }}>
-            <Image
-              src="/astra-flow-logo.png"
-              alt="Astra Flow"
-              fill
-              className={`object-left ${sidebarCollapsed ? 'object-center origin-center' : 'object-left origin-left'} object-contain scale-[2.5] translate-y-4 translate-x-5`}
-              unoptimized
-              priority
-            />
-          </div>
-        </div>
-        <nav className="flex-1 py-4 px-2 space-y-1">
-          {sidebarItems.map((item) => (
-            <button key={item.label} onClick={() => { setActiveSection(item.id); document.getElementById(item.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${activeSection === item.id ? "bg-[var(--accent)]/10 text-[var(--accent)] font-semibold" : "text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"}`}>
-              <item.icon className="w-4.5 h-4.5 flex-shrink-0" />
-              {!sidebarCollapsed && <span>{item.label}</span>}
-            </button>
-          ))}
-        </nav>
-        <button onClick={() => setSidebarCollapsed(!sidebarCollapsed)} className="p-4 border-t border-[var(--border)] text-[var(--text-muted)] hover:text-[var(--text)] transition-colors flex items-center justify-center">
-          {sidebarCollapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-        </button>
-      </aside>
+      <div className="flex h-dvh overflow-hidden">
+        <aside className={`hidden flex-shrink-0 flex-col bg-[#17191b] text-[#f1f3f2] lg:flex border-r border-[var(--border)] ${sidebarCollapsed ? "w-[72px]" : "w-[224px]"}`}>
+          <Link href="/" className={`flex h-16 items-center ${sidebarCollapsed ? "justify-center" : "px-5"}`} aria-label="Waystone home">
+            <Logo markOnly={sidebarCollapsed} />
+          </Link>
+          {navList(sidebarCollapsed)}
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
+            aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            className="m-3 flex min-h-[44px] items-center justify-center rounded-md text-[#bdc3c1] hover:bg-white/10 hover:text-white"
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" /> : <PanelLeftClose className="h-[18px] w-[18px]" />}
+          </button>
+        </aside>
 
-      {/* Mobile Sidebar Drawer */}
-      {sidebarOpen && (
-        <>
-          <div className="fixed inset-0 z-[59] bg-black/60 lg:hidden" onClick={() => setSidebarOpen(false)} />
-          <aside className="fixed left-0 top-0 h-screen w-60 z-[60] flex flex-col border-r border-[var(--border)] bg-[var(--surface)] lg:hidden">
-            <div className="flex items-center justify-between p-4 border-b border-[var(--border)] h-[64px]">
-              <div className="relative h-14 w-[220px] flex-shrink-0">
-                <Image
-                  src="/astra-flow-logo.png"
-                  alt="Astra Flow"
-                  fill
-                  className="object-contain object-left scale-[2.5] translate-y-4 translate-x-5 origin-left"
-                  unoptimized
-                  priority
+        {sidebarOpen && (
+          <div className="fixed inset-0 z-[80] lg:hidden">
+            <div className="absolute inset-0 bg-black/60" onClick={() => setSidebarOpen(false)} />
+            <aside className="absolute inset-y-0 left-0 flex w-64 flex-col bg-[#17191b] text-[#f1f3f2]">
+              <div className="flex h-16 items-center justify-between pl-5 pr-3">
+                <Link href="/" aria-label="Waystone home"><Logo /></Link>
+                <button type="button" onClick={() => setSidebarOpen(false)} aria-label="Close menu" className="flex h-10 w-10 items-center justify-center rounded-md hover:bg-white/10">
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              {navList(false)}
+              <div data-theme="dark" className="p-3"><ThemeToggle /></div>
+            </aside>
+          </div>
+        )}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="flex h-16 flex-shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2">
+              <button type="button" onClick={() => setSidebarOpen(true)} aria-label="Open menu" className="icon-btn -ml-2 lg:!hidden"><Menu className="h-5 w-5" /></button>
+              <div className="min-w-0">
+                <h1 className="truncate text-xl font-extrabold leading-tight tracking-[-0.03em]">Control tower</h1>
+                <p className="hidden text-[13px] leading-tight tabular-nums text-[var(--text-muted)] sm:block">
+                  {now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}, {now.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-1 sm:gap-2">
+              {searchField("search-top", "hidden w-56 md:block")}
+              <button type="button" onClick={() => setWarRoomOpen(true)} className="btn btn-stop btn-sm"><AlertTriangle className="h-4 w-4" /><span className="max-sm:sr-only">War room</span></button>
+              <button type="button" onClick={() => goTo("section-alerts")} className="icon-btn relative" aria-label={`Alerts, ${unresolvedCount} open`}>
+                <Bell className="h-[18px] w-[18px]" />
+                {unresolvedCount > 0 && <span className="absolute right-0.5 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#b3261e] px-1 pt-px text-[11px] font-bold text-white">{unresolvedCount > 9 ? "9+" : unresolvedCount}</span>}
+              </button>
+              <span className="hidden sm:block"><ThemeToggle /></span>
+              <Link href="/shipment/new" className="btn btn-primary btn-sm" aria-label="New shipment"><Plus className="h-4 w-4" /><span className="max-sm:sr-only">New shipment</span></Link>
+            </div>
+          </header>
+
+          <main className="flex-1 space-y-6 overflow-y-auto p-4 pb-28 sm:p-6 sm:pb-28">
+            {loadFailed && (
+              <div role="alert" className="notice bad flex flex-wrap items-center justify-between gap-3">
+                <span>Can&apos;t reach the Waystone server, so these numbers may be missing or out of date. Trying again every 30 seconds.</span>
+                <button type="button" onClick={loadData} className="btn btn-outline btn-sm">Try now</button>
+              </div>
+            )}
+
+            <section id="section-overview" aria-label="Overview" className="panel overflow-hidden">
+              <dl className="-mb-px -mr-px grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5">
+                {kpis.map((k) => (
+                  <div key={k.label} className="flex flex-col-reverse justify-end border-b border-r last:col-span-2 xl:last:col-span-1 border-[var(--border)] px-5 pb-3 pt-5">
+                    <dt className="text-sm text-[var(--text-secondary)]">{k.label}</dt>
+                    <dd className={`text-[34px] font-black leading-none tracking-[-0.045em] ${k.bad ? "text-[var(--danger)]" : ""}`}>
+                      {loading ? <span className="skeleton mb-1.5 inline-block h-7 w-16" /> : k.value ?? "–"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+
+            <section id="section-map" aria-labelledby="map-title" className="panel overflow-hidden">
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                <h2 id="map-title" className="text-lg font-extrabold tracking-[-0.03em]">Fleet map</h2>
+                <div className="flex items-center gap-2">
+                  <div className="seg-control" role="group" aria-label="Filter map">
+                    {MAP_FILTERS.map((f) => (
+                      <button key={f.id} type="button" aria-pressed={mapFilter === f.id} onClick={() => setMapFilter(f.id)}>{f.label}</button>
+                    ))}
+                  </div>
+                  <button type="button" onClick={() => setFitAllTrigger((n) => n + 1)} className="btn btn-outline btn-sm">Fit all</button>
+                </div>
+              </div>
+              <div className="h-[340px] lg:h-[460px]">
+                <DashboardMap
+                  shipments={filteredShipments}
+                  filter={mapFilter}
+                  onAskAssistant={(prompt) => setAssistantPrompt(prompt)}
+                  fitAllTrigger={fitAllTrigger}
                 />
               </div>
-              <button onClick={() => setSidebarOpen(false)} className="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center hover:bg-[var(--surface-elevated)] transition-colors">
-                <X className="w-4 h-4 text-[var(--text-secondary)]" />
-              </button>
-            </div>
-            <nav className="flex-1 py-4 px-2 space-y-1">
-              {sidebarItems.map((item) => (
-                <button key={item.label} onClick={() => { setActiveSection(item.id); setSidebarOpen(false); document.getElementById(item.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-colors ${activeSection === item.id ? "bg-[var(--accent)]/10 text-[var(--accent)] font-semibold" : "text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] hover:text-[var(--text)]"}`}>
-                  <item.icon className="w-4.5 h-4.5 flex-shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              ))}
-            </nav>
-          </aside>
-        </>
-      )}
+            </section>
 
-      {/* Top Bar - z-40 per spec */}
-      <header className="flex items-center justify-between px-6 border-b border-[var(--border)] bg-[var(--surface)] sticky top-0 z-[40] h-16 flex-shrink-0 col-span-1 lg:col-start-2">
-        <div className="flex items-center gap-4">
-          <button onClick={() => setSidebarOpen(true)} className="lg:hidden w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center hover:bg-[var(--surface-elevated)] transition-colors">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="text-[var(--text-secondary)]">
-              <line x1="3" y1="6" x2="21" y2="6" />
-              <line x1="3" y1="12" x2="21" y2="12" />
-              <line x1="3" y1="18" x2="21" y2="18" />
-            </svg>
-          </button>
-          <div>
-            <h1 className="text-lg font-bold text-[var(--text)]">Control Tower</h1>
-            <p className="text-xs text-[var(--text-muted)]">{now.toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" })} &middot; {now.toLocaleTimeString("en-IN")}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--bg)]">
-            <Search className="w-4 h-4 text-[var(--text-muted)]" />
-            <input type="text" placeholder="Search shipments..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="bg-transparent text-sm text-[var(--text)] outline-none w-40 placeholder:text-[var(--text-muted)]" />
-          </div>
-          <button onClick={() => setWarRoomOpen(true)} className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors">
-            <AlertTriangle className="w-3.5 h-3.5" /> War Room
-          </button>
-          <button className="relative w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center hover:bg-[var(--surface-elevated)] transition-colors">
-            <Bell className="w-4 h-4 text-[var(--text-secondary)]" />
-            {alerts.length > 0 && <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">{Math.min(alerts.length, 9)}</span>}
-          </button>
-          <button onClick={toggle} className="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center hover:bg-[var(--surface-elevated)] transition-colors" aria-label="Toggle theme">
-            {theme === "dark" ? <Sun className="w-4 h-4 text-[var(--text-secondary)]" /> : <Moon className="w-4 h-4 text-[var(--text-secondary)]" />}
-          </button>
-          <Link href="/" className="w-8 h-8 rounded-lg border border-[var(--border)] flex items-center justify-center hover:bg-[var(--surface-elevated)] transition-colors"><Home className="w-4 h-4 text-[var(--text-secondary)]" /></Link>
-        </div>
-      </header>
-
-        <main className="content-area overflow-y-auto h-full flex flex-col gap-6 p-6 custom-scrollbar col-span-1 lg:col-start-2">
-          {/* Overview Cards - 4 cards */}
-          <div id="section-overview">
-          {loading ? (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{[1,2,3,4].map(i => <SkeletonCard key={i} />)}</div>
-          ) : stats && (
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                { label: "Active Shipments", value: stats.active_shipments, icon: Package, trend: "+12%", up: true },
-                { label: "Delayed", value: stats.offline_drivers, icon: AlertTriangle, trend: stats.offline_drivers > 0 ? "Needs action" : "Clear", up: stats.offline_drivers === 0, danger: stats.offline_drivers > 0 },
-                { label: "On-Time Rate", value: `${stats.on_time_rate}%`, icon: TrendingUp, trend: "vs 96.2% last week", up: true },
-                { label: "CO2 This Month", value: `${(totalCO2 / 1000).toFixed(1)}t`, icon: Leaf, trend: "-4.2% vs last month", up: true },
-              ].map((card, i) => (
-                <div key={card.label} className={`rounded-xl border bg-[var(--surface)] p-5 animate-fade-in ${card.danger ? "border-red-500/20" : "border-[var(--border)]"}`} style={{ animationDelay: `${i * 50}ms` }}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-medium text-[var(--text-muted)]">{card.label}</span>
-                    <card.icon className={`w-4 h-4 ${card.danger ? "text-red-400" : "text-[var(--text-muted)]"}`} />
+            <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
+              <section id="section-shipments" aria-labelledby="shipments-title" className="min-w-0">
+                <h2 id="shipments-title" className="mb-3 text-lg font-extrabold tracking-[-0.03em]">Shipments</h2>
+                {searchField("search-list", "mb-3 md:hidden")}
+                {loading ? <SkeletonTable rows={5} /> : filteredShipments.length === 0 ? (
+                  <div className="panel px-6 py-12 text-center">
+                    <p className="text-lg font-bold">{searchQuery ? `Nothing matches "${searchQuery}"` : loadFailed ? "Shipments couldn't be loaded" : "No shipments yet"}</p>
+                    {searchQuery
+                      ? <button type="button" className="text-link mt-2" onClick={() => setSearchQuery("")}>Clear search</button>
+                      : !loadFailed && <Link href="/shipment/new" className="btn btn-primary mt-4">Create the first one</Link>}
                   </div>
-                  <div className="text-2xl font-extrabold text-[var(--text)] mb-1">{card.value}</div>
-                  <div className={`flex items-center gap-1 text-xs font-medium ${card.up ? "text-emerald-400" : "text-red-400"}`}>
-                    {card.up ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-                    {card.trend}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          </div>
-
-          {/* Map Card */}
-          <div id="section-map" className="map-card w-full bg-[#111827] rounded-xl border border-[#1F2937] overflow-hidden">
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[#1F2937] relative z-[30]">
-              <div className="flex items-center gap-2">
-                <Map className="w-4 h-4 text-[var(--text-secondary)]" />
-                <span className="text-sm font-semibold text-[var(--text)]">Live Fleet Map</span>
-                <span className="flex items-center gap-1.5 ml-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                  <span className="text-xs text-emerald-400 font-medium">{filteredShipments.length} Active</span>
-                </span>
-              </div>
-              <div className="flex gap-2">
-                {(["all", "at-risk", "delayed"] as const).map(f => (
-                  <button 
-                    key={f} 
-                    onClick={() => setMapFilter(f)} 
-                    className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${mapFilter === f ? "bg-[var(--accent)] text-white" : "bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)]"}`}
-                  >
-                    {f === "all" ? "All" : f === "at-risk" ? "At Risk" : "Delayed"}
-                  </button>
-                ))}
-                <button 
-                  onClick={() => setFitAllTrigger(prev => prev + 1)}
-                  className="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors border border-[var(--border)]"
-                >
-                  Fit All
-                </button>
-              </div>
-            </div>
-            <div className="w-full h-[260px] md:h-[340px] lg:h-[420px] overflow-hidden relative">
-              <DashboardMap 
-                shipments={filteredShipments} 
-                filter={mapFilter} 
-                onAskAstra={(prompt) => setAstraPrompt(prompt)}
-                fitAllTrigger={fitAllTrigger}
-              />
-            </div>
-          </div>
-
-          {/* Bottom Row - Table + Alerts */}
-          <div id="section-shipments" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-sm font-semibold text-[var(--text)]">Shipments</h2>
-                <Link href="/shipment/new"><button className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white text-xs font-semibold transition-colors"><Plus className="w-3.5 h-3.5" /> New Shipment</button></Link>
-              </div>
-              {loading ? <SkeletonTable rows={5} /> : (
-                <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                      <thead><tr className="border-b border-[var(--border)]">
-                        {["ID", "Route", "Carrier", "Risk Score", "Status", "ETA", "CO2", "", ""].map(h => (
-                          <th key={h} className="text-left px-4 py-3 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider whitespace-nowrap">{h}</th>
-                        ))}
-                      </tr></thead>
+                ) : (
+                  <div className="panel relative overflow-x-auto">
+                    <table className="w-full min-w-[720px] text-left text-[15px]">
+                      <thead>
+                        <tr className="border-b border-[var(--border)] text-[13px] text-[var(--text-muted)]">
+                          {["Route", "Driver", "Status", "Delay risk", "ETA"].map((h) => <th key={h} scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">{h}</th>)}
+                          <th scope="col" className="px-4 py-3"><span className="sr-only">Actions</span></th>
+                        </tr>
+                      </thead>
                       <tbody>
-                        {filteredShipments.length === 0 && <tr><td colSpan={9} className="text-center text-[var(--text-muted)] py-12 text-sm">No shipments found.</td></tr>}
                         {filteredShipments.map((s) => {
                           const score = calcDelayScore(s);
-                          const badge = delayScoreBadge(score);
-                          const co2 = calcCO2(s);
+                          const band = riskBand(score);
+                          const status = STATUS[s.status] || { label: s.status, tone: "" };
                           return (
-                            <tr key={s.id} className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--surface-elevated)] transition-colors">
-                              <td className="px-4 py-3 font-mono text-xs text-[var(--accent)]">{s.tracking_id}</td>
-                              <td className="px-4 py-3"><div className="text-xs text-[var(--text)]">{truncate(s.origin, 15)}</div><div className="text-xs text-[var(--text-muted)]">{truncate(s.destination, 15)}</div></td>
-                              <td className="px-4 py-3 text-xs text-[var(--text-secondary)]">{s.driver_name || "\u2014"}</td>
+                            <tr key={s.id} className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--surface-elevated)]">
                               <td className="px-4 py-3">
-                                <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold border ${badge.cls}`} title="Based on route complexity, transit time, and historical segment data">
-                                  {score} &middot; {badge.label}
-                                </span>
+                                <div className="font-bold leading-snug">{truncate(s.origin, 18)} to {truncate(s.destination, 18)}</div>
+                                <div className="font-mono text-[13px] text-[var(--text-muted)]">{s.tracking_id}</div>
                               </td>
-                              <td className="px-4 py-3"><span className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusColors[s.status] || statusColors.pending}`}>{s.status === "active" ? "In Transit" : s.status}</span></td>
-                              <td className="px-4 py-3 text-xs text-[var(--text-secondary)] font-mono">{formatETA(s.estimated_arrival)}</td>
-                              <td className="px-4 py-3"><span className="inline-flex items-center gap-1 text-xs text-emerald-400"><Leaf className="w-3 h-3" />{co2}kg</span></td>
+                              <td className="px-4 py-3 text-[var(--text-secondary)]">{s.driver_name || "–"}</td>
+                              <td className="px-4 py-3"><span className={`status ${status.tone}`}>{status.label}</span></td>
+                              <td className="px-4 py-3"><span className={`status ${band.tone}`}>{band.label}, {score}</span></td>
+                              <td className="whitespace-nowrap px-4 py-3 tabular-nums text-[var(--text-secondary)]">{formatETA(s.estimated_arrival)}</td>
                               <td className="px-4 py-3">
-                                <button onClick={() => setAstraPrompt(`Shipment ${s.tracking_id} from ${s.origin} to ${s.destination} via ${s.driver_name || "Unknown"}. Delay risk score: ${score}/100. Status: ${s.status}. Diagnose root cause and give 3 actionable recommendations.`)} className="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors">
-                                  <Sparkles className="w-3 h-3" /> Astra
-                                </button>
-                              </td>
-                              <td className="px-4 py-3">
-                                <button onClick={() => router.push(`/track/${s.tracking_id}`)} className="flex items-center gap-1 px-2 py-1 rounded-md border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] transition-colors">
-                                  <Eye className="w-3 h-3" /> Track
-                                </button>
+                                <div className="flex justify-end gap-2">
+                                  <button type="button" onClick={() => askAbout(s, score)} className="btn btn-sm text-[var(--link)] hover:bg-[var(--surface)]">Ask</button>
+                                  <button type="button" onClick={() => router.push(`/track/${s.tracking_id}`)} className="btn btn-outline btn-sm">Track</button>
+                                </div>
                               </td>
                             </tr>
                           );
@@ -381,46 +356,40 @@ export default function DashboardPage() {
                       </tbody>
                     </table>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </section>
 
-            {/* Alerts panel */}
-            <div id="section-alerts">
-              <div className="flex items-center justify-between mb-4">
-                <h2 className="text-sm font-semibold text-[var(--text)]">Live Alerts</h2>
-              </div>
-              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] overflow-hidden">
-                <div className="flex gap-1 p-3 border-b border-[var(--border)]">
-                  {["all", "critical", "warning"].map((f) => (
-                    <button key={f} onClick={() => setAlertFilter(f)} className={`px-3 py-1 rounded-md text-xs font-medium transition-colors ${alertFilter === f ? "bg-[var(--accent)]/10 text-[var(--accent)]" : "text-[var(--text-muted)] hover:text-[var(--text)]"}`}>
-                      {f.charAt(0).toUpperCase() + f.slice(1)}
-                    </button>
-                  ))}
+              <section id="section-alerts" aria-labelledby="alerts-title">
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h2 id="alerts-title" className="text-lg font-extrabold tracking-[-0.03em]">Alerts</h2>
+                  <div className="seg-control" role="group" aria-label="Filter alerts">
+                    {["all", "critical", "warning"].map((f) => (
+                      <button key={f} type="button" aria-pressed={alertFilter === f} onClick={() => setAlertFilter(f)}>{f.charAt(0).toUpperCase() + f.slice(1)}</button>
+                    ))}
+                  </div>
                 </div>
-                <div className="max-h-96 overflow-y-auto custom-scrollbar">
-                  {filteredAlerts.length === 0 && <div className="py-12 text-center text-sm text-[var(--text-muted)]">No alerts</div>}
+                <div className="panel max-h-[480px] overflow-y-auto">
+                  {filteredAlerts.length === 0 && <p className="px-5 py-12 text-center text-[var(--text-muted)]">{loadFailed ? "Alerts couldn't be loaded." : "No alerts."}</p>}
                   {filteredAlerts.map((a) => (
-                    <div key={a.id} className={`flex gap-3 px-4 py-3 border-b border-[var(--border)] last:border-0 ${!a.resolved ? "bg-[var(--surface-elevated)]/50" : ""}`}>
-                      <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${a.severity === "critical" ? "bg-red-500" : a.severity === "warning" ? "bg-amber-500" : "bg-blue-500"}`} />
-                      <div className="min-w-0">
-                        <p className="text-xs text-[var(--text)] leading-relaxed">{a.message}</p>
-                        <p className="text-xs text-[var(--text-muted)] mt-1">{a.shipments?.tracking_id || "\u2014"} &middot; {timeAgo(a.created_at)}</p>
+                    <div key={a.id} className={`border-b border-[var(--border)] px-5 py-4 last:border-0 ${a.resolved ? "opacity-70" : ""}`}>
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className={`status ${a.severity === "critical" ? "bad" : a.severity === "warning" ? "warn" : "info"}`}>{a.severity.charAt(0).toUpperCase() + a.severity.slice(1)}</span>
+                        <span className="text-[13px] text-[var(--text-muted)]">{timeAgo(a.created_at)}</span>
                       </div>
+                      <p className="mt-1 text-[15px] leading-snug">{a.message}</p>
+                      {a.shipments?.tracking_id && <p className="mt-1 font-mono text-[13px] text-[var(--text-muted)]">{a.shipments.tracking_id}</p>}
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
             </div>
-          </div>
-        </main>
+          </main>
+        </div>
 
-      {/* War Room overlay */}
-      {warRoomOpen && <WarRoom shipments={shipments} onClose={() => setWarRoomOpen(false)} onAskAstra={(prompt) => { setWarRoomOpen(false); setAstraPrompt(prompt); }} />}
-    </div>
+        {warRoomOpen && <WarRoom shipments={shipments} onClose={() => setWarRoomOpen(false)} onAskAssistant={(prompt) => { setWarRoomOpen(false); setAssistantPrompt(prompt); }} />}
+      </div>
 
-    {/* Astra AI Chat - positioned completely outside grid */}
-    <AstraChat initialPrompt={astraPrompt} onClose={() => setAstraPrompt(undefined)} />
+      <AssistantChat initialPrompt={assistantPrompt} onClose={() => setAssistantPrompt(undefined)} />
     </>
   );
 }

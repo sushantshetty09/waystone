@@ -4,6 +4,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import { useParams } from "next/navigation";
 import { apiGet, apiPost } from "@/lib/api";
 import { getSocket, disconnectSocket } from "@/lib/socket";
+import Logo from "@/components/ui/Logo";
 
 interface ShipmentInfo {
   tracking_id: string;
@@ -28,6 +29,7 @@ interface BufferedPing {
   networkStatus: "online" | "offline";
 }
 
+// Keeps its original name so pings already saved on drivers' phones still sync.
 const DB_NAME = "astra_tracking";
 const DB_STORE = "ping_buffer";
 const DB_VERSION = 1;
@@ -482,158 +484,98 @@ export default function DriverTrackingPage() {
 
   if (error && !shipment) {
     return (
-      <div className="track-container">
-        <div className="track-header">
-          <h1>Astra Flow</h1>
-          <p className="subtitle">Tracking Error</p>
-        </div>
-        <div className="track-status" style={{ color: "var(--red)" }}>
-          {error}
-        </div>
-      </div>
+      <main className="driver-page">
+        <Logo />
+        <h1 className="title mt-16">This link doesn&apos;t work</h1>
+        <p className="lede mt-4">It may have expired, or the connection dropped. Reload the page, and if it still fails ask dispatch for a new link.</p>
+        <button type="button" className="btn btn-primary mt-8" onClick={() => window.location.reload()}>Reload</button>
+      </main>
     );
   }
 
-  if (!shipment || !session) {
-    return (
-      <div className="track-container">
-        <div className="loading-state">Loading…</div>
-      </div>
-    );
-  }
+  if (!shipment || !session) return <div className="loading-state">Loading your trip…</div>;
+
+  const position = currentPosition.current;
+  const offline = tracking && !networkOnline;
 
   return (
-    <div className="track-container">
-      <div className="track-header">
-        <h1>Astra Flow</h1>
-        <p className="subtitle">Driver Live Tracking</p>
+    <main className="driver-page">
+      <div className="flex items-center justify-between">
+        <Logo />
+        <span className="font-mono text-sm text-[var(--text-muted)]">{shipment.tracking_id}</span>
       </div>
 
-      <div className="track-info">
-        <div className="route">
-          <span>{shipment.origin.split(",")[0]}</span>
-          <span className="route-arrow">→</span>
-          <span>{shipment.destination.split(",")[0]}</span>
-        </div>
-        <div className="tracking-id">ID: {shipment.tracking_id}</div>
-      </div>
+      <h1 className="mt-10 text-[40px] font-black leading-[1.02] tracking-[-0.045em]">
+        {shipment.origin.split(",")[0]} to {shipment.destination.split(",")[0]}
+      </h1>
 
-      {/* STATE BANNERS */}
-      <div style={{ marginTop: "1rem" }}>
-        {status === "idle" && (
-          <div style={{ padding: "12px", border: "1px solid var(--border)", borderRadius: "8px", background: "var(--bg-card)", textAlign: "center" }}>
-            <div style={{ color: "var(--text-muted)", marginBottom: "1rem" }}>Tap to begin sharing your GPS location</div>
-            <div>GPS Status: Not started</div>
+      <div className="mt-8" role="status">
+        {status === "idle" && <p className="lede">Tap start when you leave. Dispatch will see your location until you tap stop.</p>}
+        {status === "requesting" && <p className="notice">Asking for your location. Tap Allow if your phone asks.</p>}
+        {offline && (
+          <div className="notice warn">
+            <p className="text-lg font-extrabold">No signal. Keep driving.</p>
+            <p className="font-normal text-[var(--text)]">{bufferedCount} positions saved on this phone. They send themselves when the signal is back.</p>
           </div>
         )}
-
-        {status === "requesting" && (
-          <div style={{ padding: "16px", borderRadius: "8px", background: "var(--bg-card)", textAlign: "center", color: "var(--text)" }}>
-            <div className="spinner" style={{ display: "inline-block", marginRight: "8px" }} />
-            Requesting GPS permission...
+        {!offline && (status === "active" || status === "background") && (position || !error) && (
+          <div className="notice good">
+            <p className="text-lg font-extrabold">Sharing your location</p>
+            <p className="font-normal text-[var(--text)]">{position ? "Keep this page open while you drive." : "Finding your position…"}</p>
           </div>
         )}
-
-        {status === "active" && (
-          <div style={{ padding: "12px", borderRadius: "8px", background: "rgba(45, 212, 191, 0.1)", border: "1px solid var(--cyan, #2DD4BF)", textAlign: "center" }}>
-            <div style={{ color: "var(--cyan, #2DD4BF)", fontWeight: "bold", fontSize: "16px", animation: "pulse 2s infinite" }}>
-              ✅ TRACKING ACTIVE
-            </div>
-            <div style={{ fontSize: "12px", marginTop: "4px", color: "var(--text-muted)" }}>
-              GPS signal acquired — location is being shared
-            </div>
+        {!offline && status === "reconnecting" && (
+          <div className="notice warn">
+            <p className="text-lg font-extrabold">Reconnecting</p>
+            <p className="font-normal text-[var(--text)]">Your trip is still being recorded.</p>
           </div>
         )}
-
-        {(status === "offline" || status === "background") && !networkOnline && (
-          <div style={{ padding: "12px", borderRadius: "8px", background: "rgba(245, 158, 11, 0.1)", border: "1px solid var(--yellow)", textAlign: "center" }}>
-            <div style={{ color: "var(--yellow)", fontWeight: "bold", fontSize: "16px" }}>
-              ⚠️ OFFLINE — Buffering
-            </div>
-            <div style={{ fontSize: "12px", marginTop: "4px", color: "var(--text-muted)" }}>
-              {bufferedCount} pings buffered, will sync when reconnected
-            </div>
-          </div>
-        )}
-
-        {status === "reconnecting" && (
-          <div style={{ padding: "12px", borderRadius: "8px", background: "rgba(245, 158, 11, 0.1)", border: "1px solid var(--yellow)", textAlign: "center" }}>
-            <div style={{ color: "var(--yellow)", fontWeight: "bold", fontSize: "16px" }}>
-              🔄 Reconnecting... Attempt {reconnectAttempts.current}
-            </div>
-          </div>
-        )}
-
         {status === "stopped" && (
-          <div style={{ padding: "12px", borderRadius: "8px", background: "var(--bg-card)", border: "1px solid var(--border)", textAlign: "center", color: "var(--text-muted)" }}>
-            Tracking stopped. Your location is no longer shared.
+          <div className="notice">
+            <p className="text-lg font-extrabold">Tracking stopped</p>
+            <p className="font-normal text-[var(--text-secondary)]">Your location is no longer shared. You can close this page.</p>
           </div>
         )}
       </div>
 
-      {tracking && currentPosition.current && (
-        <div style={{ marginTop: "1rem", padding: "16px", borderRadius: "8px", background: "var(--bg-card)", border: "1px solid var(--border)", fontSize: "14px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
-          <div><span style={{ color: "var(--text-muted)" }}>Lat:</span> {currentPosition.current.lat.toFixed(4)}</div>
-          <div><span style={{ color: "var(--text-muted)" }}>Lng:</span> {currentPosition.current.lng.toFixed(4)}</div>
-          <div><span style={{ color: "var(--text-muted)" }}>Speed:</span> {currentPosition.current.speed} km/h</div>
-          <div>
-            <span style={{ color: "var(--text-muted)" }}>Heading:</span> {currentPosition.current.heading}°
-          </div>
-          <div><span style={{ color: "var(--text-muted)" }}>Pings:</span> {pingCount}</div>
-          <div><span style={{ color: "var(--text-muted)" }}>Buffered:</span> {bufferedCount}</div>
-        </div>
+      {error && <p role="alert" className="notice bad mt-4">{error}</p>}
+
+      {tracking && position && (
+        <dl className="mt-8 grid grid-cols-3 gap-4 border-y border-[var(--border)] py-5">
+          {[
+            { label: "km/h", value: Math.round(position.speed) },
+            { label: "sent", value: pingCount },
+            { label: "saved on phone", value: bufferedCount },
+          ].map((d) => (
+            <div key={d.label} className="flex flex-col-reverse justify-end">
+              <dt className="text-sm text-[var(--text-muted)]">{d.label}</dt>
+              <dd className="text-4xl font-black leading-none tracking-[-0.045em] tabular-nums">{d.value}</dd>
+            </div>
+          ))}
+        </dl>
       )}
 
-      {/* Controls */}
       {!stopped && (
-        <div className="track-controls" style={{ marginTop: "1.5rem" }}>
-          {(status === "idle" || status === "error") && (
+        <div className="sticky bottom-0 mt-auto bg-[var(--bg)] pt-8 pb-2">
+          {!tracking && (status === "idle" || status === "error") && (
             <button
-              className="btn btn-success"
+              type="button"
+              className="btn btn-primary w-full !min-h-[72px] !text-2xl !font-extrabold"
               onClick={() => {
                 setStatus("requesting");
                 startTracking();
               }}
-              style={{ width: "100%", padding: "16px", fontSize: "18px", fontWeight: "bold" }}
             >
-              ▶ Start Tracking
+              Start trip
             </button>
           )}
-
           {tracking && (
-            <button
-              className="btn btn-danger"
-              onClick={stopTracking}
-              style={{ width: "100%", padding: "16px", fontSize: "18px", fontWeight: "bold" }}
-            >
-              ■ Stop Tracking
+            <button type="button" className="btn btn-stop w-full !min-h-[72px] !text-2xl !font-extrabold" onClick={stopTracking}>
+              Stop sharing
             </button>
           )}
         </div>
       )}
-
-      {error && status !== "error" && (
-        <p style={{ fontSize: "12px", color: "var(--red)", textAlign: "center", marginTop: "16px" }}>
-          {error}
-        </p>
-      )}
-
-      <style jsx>{`
-        @keyframes pulse {
-          0% { opacity: 1; }
-          50% { opacity: 0.6; }
-          100% { opacity: 1; }
-        }
-        .spinner {
-          border: 2px solid rgba(255,255,255,0.2);
-          border-top: 2px solid var(--text);
-          border-radius: 50%;
-          width: 14px;
-          height: 14px;
-          animation: spin 1s linear infinite;
-        }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-      `}</style>
-    </div>
+    </main>
   );
 }

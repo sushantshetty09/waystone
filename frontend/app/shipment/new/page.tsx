@@ -3,7 +3,10 @@
 import { useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { apiPost, apiGet } from "@/lib/api";
-import { ArrowLeft, Package, Copy, Check, MapPin, ExternalLink, MessageSquare, Send, Crosshair, Loader2 } from "lucide-react";
+import Link from "next/link";
+import { Check, Copy, Crosshair } from "lucide-react";
+import Logo from "@/components/ui/Logo";
+import ThemeToggle from "@/components/ui/ThemeToggle";
 
 interface GeoResult { lat: number; lng: number; display_name: string; }
 interface CreateResult { tracking_id: string; share_token: string; segment_count: number; total_distance_km: number; estimated_arrival: string; }
@@ -79,7 +82,7 @@ export default function NewShipmentPage() {
       });
       setResult(data);
       const link = `${getSiteUrl()}/driver/${data.share_token}`;
-      const msg = `Delivery Assignment\n\nHello Driver,\n\nYou have a new delivery. Open your route:\n${link}\n\nDispatched by Astra Flow`;
+      const msg = `Delivery Assignment\n\nHello Driver,\n\nYou have a new delivery. Open your route:\n${link}\n\nDispatched by Waystone`;
       window.open(`https://wa.me/91${driverPhone.replace(/\D/g, '')}?text=${encodeURIComponent(msg)}`, '_blank');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : JSON.stringify(err);
@@ -90,7 +93,7 @@ export default function NewShipmentPage() {
   function getSmsBody() {
     if (!result) return "";
     const link = `${getSiteUrl()}/driver/${result.share_token}`;
-    return `Delivery Assignment\n\nHello Driver,\n\nYou have a new delivery. Open your route:\n${link}\n\nDispatched by Astra Flow`;
+    return `Delivery Assignment\n\nHello Driver,\n\nYou have a new delivery. Open your route:\n${link}\n\nDispatched by Waystone`;
   }
 
   function copyLink() {
@@ -99,111 +102,123 @@ export default function NewShipmentPage() {
     setCopied(true); setTimeout(() => setCopied(false), 2000);
   }
 
-  const inputCls = "w-full px-4 py-3 rounded-lg border border-[var(--border)] bg-[var(--bg)] text-[var(--text)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)] focus:border-transparent transition-all placeholder:text-[var(--text-muted)]";
-  const labelCls = "block text-sm font-medium text-[var(--text-secondary)] mb-2";
+  const suggestions = (results: GeoResult[], pick: (name: string) => void) => (
+    <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-lg)]">
+      {results.map((r) => (
+        <button key={`${r.lat},${r.lng}`} type="button" tabIndex={-1} className="block w-full border-b border-[var(--border)] px-4 py-2.5 text-left text-[15px] last:border-0 hover:bg-[var(--surface-elevated)]" onMouseDown={() => pick(r.display_name)}>
+          {r.display_name}
+        </button>
+      ))}
+    </div>
+  );
+
+  const topBar = (
+    <div className="border-b border-[var(--border)]">
+      <div className="wrap flex h-16 items-center justify-between">
+        <Link href="/dashboard" aria-label="Back to control tower"><Logo /></Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <Link href="/dashboard" className="btn btn-outline btn-sm">Control tower</Link>
+        </div>
+      </div>
+    </div>
+  );
 
   if (result) {
     const driverLink = `${getSiteUrl()}/driver/${result.share_token}`;
+    const facts = [
+      { label: "Tracking ID", value: result.tracking_id },
+      { label: "Distance", value: `${result.total_distance_km} km` },
+      { label: "Segments", value: result.segment_count },
+      { label: "Arrives", value: new Date(result.estimated_arrival).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) },
+    ];
     return (
-      <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center p-4">
-        <div className="max-w-lg w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] p-8">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="w-10 h-10 rounded-lg bg-emerald-500/10 flex items-center justify-center"><Check className="w-5 h-5 text-emerald-400" /></div>
-            <div><h1 className="text-lg font-bold text-[var(--text)]">Shipment Created</h1><p className="text-xs text-[var(--text-muted)]">Ready for dispatch</p></div>
+      <>
+        {topBar}
+        <main className="wrap grid gap-12 py-12 sm:py-16 lg:grid-cols-[1fr_1.2fr] lg:gap-20">
+          <div>
+            <h1 className="title">Shipment created. Now send the driver the link.</h1>
+            <dl className="mt-8 border-t-2 border-[var(--border-strong)]">
+              {facts.map((f) => (
+                <div key={f.label} className="flex justify-between gap-6 border-b border-[var(--border)] py-3">
+                  <dt className="text-[var(--text-secondary)]">{f.label}</dt>
+                  <dd className="font-bold">{f.value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-          <div className="space-y-3 mb-6">
-            {[["Tracking ID", result.tracking_id], ["Distance", `${result.total_distance_km} km`], ["Segments", result.segment_count], ["ETA", new Date(result.estimated_arrival).toLocaleString("en-IN")]].map(([l, v]) => (
-              <div key={String(l)} className="flex justify-between py-2 border-b border-[var(--border)]">
-                <span className="text-xs text-[var(--text-muted)]">{l}</span>
-                <span className="text-sm font-semibold text-[var(--text)] font-mono">{String(v)}</span>
-              </div>
-            ))}
-          </div>
-          <div className="mb-4">
-            <label className={labelCls}>Driver Tracking Link</label>
-            <div className="flex gap-2">
-              <input className={inputCls} value={driverLink} readOnly onClick={(e) => (e.target as HTMLInputElement).select()} />
-              <button onClick={copyLink} className="px-3 rounded-lg border border-[var(--border)] hover:bg-[var(--surface-elevated)] transition-colors flex-shrink-0">
-                {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4 text-[var(--text-secondary)]" />}
+          <div className="panel self-start p-6 sm:p-8">
+            <label htmlFor="driver-link" className="field-label">Driver link</label>
+            <input id="driver-link" className="field font-mono !text-sm" value={driverLink} readOnly onClick={(e) => (e.target as HTMLInputElement).select()} />
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <a href={`https://wa.me/91${driverPhone.replace(/\D/g, "")}?text=${encodeURIComponent(getSmsBody())}`} target="_blank" rel="noopener noreferrer" className="btn btn-primary">WhatsApp</a>
+              <a href={`sms:+91${driverPhone}?body=${encodeURIComponent(getSmsBody())}`} className="btn btn-outline">SMS</a>
+              <button type="button" onClick={copyLink} className="btn btn-outline">
+                {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}{copied ? "Copied" : "Copy"}
               </button>
             </div>
+            <button type="button" onClick={() => router.push(`/track/${result.tracking_id}`)} className="text-link mt-6">Open this shipment on the map</button>
           </div>
-          <div className="grid grid-cols-3 gap-2 mb-4">
-            <a href={`sms:${driverPhone}?body=${encodeURIComponent(getSmsBody())}`} className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] transition-colors">
-              <MessageSquare className="w-3.5 h-3.5" /> SMS
-            </a>
-            <a href={`https://wa.me/${driverPhone.replace(/\D/g, '')}?text=${encodeURIComponent(getSmsBody())}`} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition-colors">
-              <Send className="w-3.5 h-3.5" /> WhatsApp
-            </a>
-            <button onClick={() => router.push(`/track/${result.tracking_id}`)} className="flex items-center justify-center gap-1.5 py-2.5 rounded-lg border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] transition-colors">
-              <MapPin className="w-3.5 h-3.5" /> Map
-            </button>
-          </div>
-          <button onClick={() => router.push("/dashboard")} className="w-full py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] text-white font-semibold text-sm transition-colors">
-            Back to Dashboard
-          </button>
-        </div>
-      </div>
+        </main>
+      </>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] flex items-center justify-center p-4">
-      <div className="max-w-2xl w-full">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[var(--accent)]/10 flex items-center justify-center"><Package className="w-5 h-5 text-[var(--accent)]" /></div>
-            <div><h1 className="text-xl font-bold text-[var(--text)]">Create Shipment</h1><p className="text-xs text-[var(--text-muted)]">Dispatch a new tracked delivery</p></div>
-          </div>
-          <button onClick={() => router.push("/dashboard")} className="flex items-center gap-2 text-sm text-[var(--text-secondary)] hover:text-[var(--text)] transition-colors"><ArrowLeft className="w-4 h-4" /> Back</button>
+    <>
+      {topBar}
+      <main className="wrap grid gap-10 py-12 sm:py-16 lg:grid-cols-[1fr_1.4fr] lg:gap-20">
+        <div>
+          <h1 className="title">New shipment</h1>
+          <p className="mt-4 text-[17px] text-[var(--text-secondary)] max-w-[42ch]">
+            We plan the route, split it into 30 km segments and open WhatsApp with a message for the driver.
+          </p>
         </div>
 
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-8">
-          <form onSubmit={handleSubmit} className="space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-              <div><label className={labelCls} htmlFor="driver-name">Driver Name</label><input id="driver-name" className={inputCls} value={driverName} onChange={(e) => setDriverName(e.target.value)} placeholder="e.g. Rajesh Kumar" /></div>
-              <div><label className={labelCls} htmlFor="driver-phone">Phone Number</label>
-                <div className="flex"><span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-[var(--border)] bg-[var(--surface-elevated)] text-sm text-[var(--text-muted)]">+91</span>
-                <input id="driver-phone" className={`${inputCls} rounded-l-none`} type="tel" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="9876543210" required maxLength={10} /></div>
-              </div>
-            </div>
-
-            <div className="relative">
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-[var(--text-secondary)]" htmlFor="origin">Origin</label>
-                <button type="button" onClick={useCurrentLocation} disabled={locating} className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium text-[var(--accent)] hover:bg-[var(--accent)]/10 transition-colors disabled:opacity-50">
-                  {locating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Crosshair className="w-3 h-3" />}
-                  {locating ? "Locating..." : "Use Current Location"}
-                </button>
-              </div>
-              <input id="origin" className={inputCls} value={origin} onChange={(e) => handleOriginChange(e.target.value)} onBlur={() => setTimeout(() => setShowOriginAC(false), 200)} onFocus={() => originResults.length > 0 && setShowOriginAC(true)} placeholder="e.g. Mumbai, Maharashtra" required />
-              {showOriginAC && originResults.length > 0 && (
-                <div className="absolute z-20 mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-lg overflow-hidden">
-                  {originResults.map((r, i) => (<div key={i} className="px-4 py-2.5 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] cursor-pointer transition-colors" onMouseDown={() => { setOrigin(r.display_name); setShowOriginAC(false); setOriginResults([]); }}>{r.display_name}</div>))}
-                </div>
-              )}
-            </div>
-
-            <div className="relative"><label className={labelCls} htmlFor="destination">Destination</label>
-              <input id="destination" className={inputCls} value={destination} onChange={(e) => handleDestChange(e.target.value)} onBlur={() => setTimeout(() => setShowDestAC(false), 200)} onFocus={() => destResults.length > 0 && setShowDestAC(true)} placeholder="e.g. Delhi, India" required />
-              {showDestAC && destResults.length > 0 && (
-                <div className="absolute z-20 mt-1 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-lg overflow-hidden">
-                  {destResults.map((r, i) => (<div key={i} className="px-4 py-2.5 text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-elevated)] cursor-pointer transition-colors" onMouseDown={() => { setDestination(r.display_name); setShowDestAC(false); setDestResults([]); }}>{r.display_name}</div>))}
-                </div>
-              )}
-            </div>
-
-            {error && <p className="text-sm text-red-400 bg-red-500/10 rounded-lg px-4 py-2">{error}</p>}
-
-            <div className="flex gap-3 pt-2">
-              <button type="button" onClick={() => router.push("/dashboard")} className="flex-1 py-3 rounded-lg border border-[var(--border)] text-[var(--text-secondary)] font-semibold text-sm hover:bg-[var(--surface-elevated)] transition-colors">Cancel</button>
-              <button type="submit" disabled={loading} className="flex-1 py-3 rounded-lg bg-[var(--accent)] hover:bg-[var(--accent-hover)] disabled:opacity-50 text-white font-semibold text-sm transition-colors">
-                {loading ? "Creating..." : "Create Shipment"}
+        <form onSubmit={handleSubmit} className="space-y-7">
+          <div className="relative">
+            <div className="flex items-baseline justify-between">
+              <label className="field-label" htmlFor="origin">From</label>
+              <button type="button" onClick={useCurrentLocation} disabled={locating} className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--link)] hover:underline disabled:opacity-60">
+                <Crosshair className="w-3.5 h-3.5" />{locating ? "Finding you…" : "Use my location"}
               </button>
             </div>
-          </form>
-        </div>
-      </div>
-    </div>
+            <div className="relative">
+              <input id="origin" className="field" autoComplete="off" value={origin} onChange={(e) => handleOriginChange(e.target.value)} onBlur={() => setTimeout(() => setShowOriginAC(false), 200)} onFocus={() => originResults.length > 0 && setShowOriginAC(true)} placeholder="Mumbai, Maharashtra" required />
+              {showOriginAC && originResults.length > 0 && suggestions(originResults, (name) => { setOrigin(name); setShowOriginAC(false); setOriginResults([]); })}
+            </div>
+          </div>
+
+          <div>
+            <label className="field-label" htmlFor="destination">To</label>
+            <div className="relative">
+              <input id="destination" className="field" autoComplete="off" value={destination} onChange={(e) => handleDestChange(e.target.value)} onBlur={() => setTimeout(() => setShowDestAC(false), 200)} onFocus={() => destResults.length > 0 && setShowDestAC(true)} placeholder="Pune, Maharashtra" required />
+              {showDestAC && destResults.length > 0 && suggestions(destResults, (name) => { setDestination(name); setShowDestAC(false); setDestResults([]); })}
+            </div>
+          </div>
+
+          <div className="grid gap-7 sm:grid-cols-2">
+            <div>
+              <label className="field-label" htmlFor="driver-phone">Driver&apos;s phone</label>
+              <div className="flex">
+                <span className="inline-flex items-center rounded-l-md border border-r-0 border-[var(--text-muted)] bg-[var(--surface-elevated)] px-3 pt-0.5">+91</span>
+                <input id="driver-phone" className="field !rounded-l-none" type="tel" inputMode="numeric" value={driverPhone} onChange={(e) => setDriverPhone(e.target.value.replace(/\D/g, "").slice(0, 10))} placeholder="98765 43210" required maxLength={10} />
+              </div>
+            </div>
+            <div>
+              <label className="field-label" htmlFor="driver-name">Driver&apos;s name (optional)</label>
+              <input id="driver-name" className="field" value={driverName} onChange={(e) => setDriverName(e.target.value)} />
+            </div>
+          </div>
+
+          {error && <p role="alert" className="notice bad">{error}</p>}
+
+          <div className="flex flex-wrap gap-3 border-t border-[var(--border)] pt-7">
+            <button type="submit" disabled={loading} className="btn btn-primary">{loading ? "Creating…" : "Create shipment"}</button>
+            <Link href="/dashboard" className="btn btn-outline">Cancel</Link>
+          </div>
+        </form>
+      </main>
+    </>
   );
 }

@@ -1,5 +1,5 @@
 """
-Astra Flow — FastAPI Backend
+Waystone — FastAPI Backend
 Shipment management, geocoding, weather, traffic, and rule engine.
 """
 
@@ -25,7 +25,7 @@ from weather import get_weather, check_traffic
 load_dotenv()
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("astra.api")
+logger = logging.getLogger("waystone.api")
 
 # Supabase client
 SUPABASE_URL = os.getenv("SUPABASE_URL", "")
@@ -49,7 +49,7 @@ async def lifespan(app: FastAPI):
         rule_engine.stop()
 
 
-app = FastAPI(title="Astra Flow API", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="Waystone API", version="1.0.0", lifespan=lifespan)
 
 # CORS
 app.add_middleware(
@@ -86,7 +86,7 @@ class ShipmentCreateResponse(BaseModel):
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "astra-flow-api"}
+    return {"status": "ok", "service": "waystone-api"}
 
 
 @app.post("/shipment/create", response_model=ShipmentCreateResponse)
@@ -114,7 +114,7 @@ async def create_shipment(req: ShipmentCreateRequest):
         raise HTTPException(status_code=400, detail="Could not calculate route between origin and destination")
 
     # Generate IDs
-    tracking_id = f"AF-{uuid.uuid4().hex[:8].upper()}"
+    tracking_id = f"WS-{uuid.uuid4().hex[:8].upper()}"
     share_token = uuid.uuid4().hex
 
     # Calculate ETA (route duration + buffer)

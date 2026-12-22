@@ -1,25 +1,22 @@
-# 🌐 Astra Flow — AI-Powered Supply Chain Intelligence
+# Waystone
 
-![Astra Flow Banner](https://img.shields.io/badge/Astra%20Flow-Logistics%20%26%20Supply%20Chain-0f172a?style=for-the-badge&logo=next.js)
+Live freight tracking, marked every 30 km.
 
-**Astra Flow** is a next-generation, enterprise-grade logistics and supply chain management platform. Built for modern hackathons and real-world deployment, it leverages live GPS tracking, real-time WebSocket communication, and AI-driven anomaly detection to provide absolute visibility over fleet operations.
+Send a driver a link. Waystone follows the trip from their phone, splits the route into 30 km segments, and warns dispatch when a truck stops, drops offline or runs late.
 
----
+Waystone was previously called Astra Flow.
 
-## ✨ Key Features
+## What it does
 
-*   **📍 Live GPS Tracking:** Real-time driver location tracking utilizing the browser's native `navigator.geolocation` APIs and websockets to broadcast live coordinates to the command center.
-*   **🗺️ Interactive Map Dashboard:** A seamless, dark-mode Control Tower powered by Leaflet. Watch your fleet move in real-time, view active routes, and identify bottlenecks instantly.
-*   **🤖 AI Anomaly Detection:** Powered by Google Gemini. The system intelligently detects route deviations, unexpected delays, and potential supply chain disruptions, bubbling them up as critical alerts.
-*   **⚡ Real-Time Sync:** A dedicated Node.js Socket.IO server acts as a relay, ensuring sub-second latency between the driver's mobile device and the central dashboard.
-*   **📱 Mobile-First Driver App:** Drivers receive a lightweight, seamless mobile tracking link via WhatsApp/SMS that instantly syncs their position without requiring them to download a native app.
-*   **☁️ Cloud-Native Deployment:** Fully configured for 1-click deployments on Render via `render.yaml` Blueprints. 
+*   **Tracking from a phone link:** the driver opens a WhatsApp or SMS link and taps start. Nothing to install. Positions go out every 10 seconds.
+*   **Dead zones covered:** positions are saved on the phone while offline and sync on reconnect. The map shows a predicted position in the meantime.
+*   **Alerts with a reason:** warnings at 45 minutes without movement, critical at 2 hours, with weather and traffic checked first.
+*   **Control tower:** a fleet map, shipments, alerts and a war room for critical trips.
+*   **Shipment assistant:** ask about any shipment, powered by Google Gemini.
 
----
+## Technology Stack
 
-## 🛠️ Technology Stack
-
-Astra Flow utilizes a modern, decoupled microservices architecture:
+Waystone utilizes a modern, decoupled microservices architecture:
 
 ### 1. Frontend (Control Tower & Driver App)
 *   **Framework:** [Next.js 14](https://nextjs.org/) (App Router)
@@ -39,7 +36,7 @@ Astra Flow utilizes a modern, decoupled microservices architecture:
 
 ---
 
-## 🚀 Getting Started (Local Development)
+## Getting Started (Local Development)
 
 ### Prerequisites
 *   Node.js (v18+)
@@ -49,8 +46,8 @@ Astra Flow utilizes a modern, decoupled microservices architecture:
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/yourusername/Astra--flow.git
-cd Astra--flow
+git clone https://github.com/sushantshetty09/MAKSAD.git
+cd MAKSAD
 ```
 
 ### 2. Setup the FastAPI Backend
@@ -103,9 +100,9 @@ Visit `http://localhost:3000` to view the application!
 
 ---
 
-## ☁️ Deployment (Render)
+## Deployment (Render)
 
-Astra Flow is perfectly configured for a 1-click deployment on [Render](https://render.com/) using the included `render.yaml` Blueprint.
+Waystone deploys to [Render](https://render.com/) using the included `render.yaml` Blueprint.
 
 1.  Connect your GitHub repository to Render.
 2.  Click **New +** -> **Blueprint**.
@@ -113,17 +110,8 @@ Astra Flow is perfectly configured for a 1-click deployment on [Render](https://
 4.  Provide the requested environment variables (Supabase Keys, Gemini Keys) in the Render dashboard.
 5.  Deploy!
 
----
+> The Render services in `render.yaml` and the URLs in `netlify.toml` still use their original `astra-flow-*` names. Renaming them creates new services at new URLs, so change both files together if you do.
 
-## 📸 Screenshots
-
-*(Add screenshots of your Dashboard, Map View, and Mobile Driver Tracking UI here)*
-
----
-
-## 🤝 Contributing
+## Contributing
 Contributions are always welcome! Feel free to open a Pull Request or submit an Issue if you find a bug.
 
----
-
-*Built with precision and speed for the modern supply chain.*

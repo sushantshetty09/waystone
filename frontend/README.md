@@ -1,10 +1,10 @@
-# Astra Flow — Supply Chain Resilience Platform
+# Waystone — Supply Chain Resilience Platform
 
-Astra Flow is a complete, full-stack logistics and supply-chain management platform featuring real-time driver tracking, autonomous notifications, map rendering, and robust offline capabilities.
+Waystone is a complete, full-stack logistics and supply-chain management platform featuring real-time driver tracking, autonomous notifications, map rendering, and robust offline capabilities.
 
 ## Architecture & Tech Stack
 
-Astra Flow is built on a microservices architecture with three main local services:
+Waystone is built on a microservices architecture with three main local services:
 
 1. **Frontend (Next.js 14)**
    - Location: `/frontend`
@@ -73,13 +73,13 @@ npm run dev
 ```
 
 ### 4. Setting up a Public Tunnel (for Mobile GPS Testing)
-Mobile browsers strictly require HTTPS to allow `navigator.geolocation` access. Since Astra Flow is designed for mobile tracking, you must expose it via a secure tunnel.
+Mobile browsers strictly require HTTPS to allow `navigator.geolocation` access. Since Waystone is designed for mobile tracking, you must expose it via a secure tunnel.
 
 ```bash
 # In the project root, start a permanent background tunnel:
-npx localtunnel --port 3000 --subdomain astra-tracker
+npx localtunnel --port 3000 --subdomain waystone-tracker
 ```
-Access the application globally via: `https://astra-tracker.loca.lt/dashboard`
+Access the application globally via: `https://waystone-tracker.loca.lt/dashboard`
 
 *(The Next.js `next.config.mjs` automatically handles proxying `/api` and `/socket.io` to your internal Python and Node servers to prevent Mixed Content security errors on mobile devices.)*
 
@@ -87,5 +87,5 @@ Access the application globally via: `https://astra-tracker.loca.lt/dashboard`
 
 1. **Shipment Creation**: Dispatcher enters origin, destination, and driver phone via the Dashboard.
 2. **Autonomous Notification**: The system generates a secure tracking Token and deep-links it via WhatsApp/SMS to the driver's phone.
-3. **Live Tracking**: The driver opens the link on their mobile device (via `https://astra-tracker.loca.lt`). The browser initiates high-frequency GPS pinging over WebSockets to the Node server.
+3. **Live Tracking**: The driver opens the link on their mobile device (via `https://waystone-tracker.loca.lt`). The browser initiates high-frequency GPS pinging over WebSockets to the Node server.
 4. **Dashboard View**: Dispatchers see real-time positional updates plotted dynamically onto the dashboard map.

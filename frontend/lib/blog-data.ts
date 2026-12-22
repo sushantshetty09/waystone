@@ -15,7 +15,7 @@ export const blogPosts: BlogPost[] = [
     title: "Why Supply Chain Disruptions Are Still Invisible in 2025",
     excerpt: "Most logistics teams discover disruptions after the damage is done. Here's why reactive systems fail and what proactive intelligence changes.",
     category: "Industry Insights",
-    author: "Astra Flow Team",
+    author: "Waystone Team",
     date: "2025-04-15",
     readingTime: "6 min read",
     content: `The global supply chain moves roughly $19 trillion worth of goods each year. Yet the systems that monitor these movements are still shockingly primitive. Most logistics managers discover a disruption — a port closure, a driver going offline, a weather event destroying a route — only after it has already cascaded into delays, penalties, and lost revenue.
@@ -34,7 +34,7 @@ Studies from McKinsey show that reducing detection lag from 4 hours to under 15 
 
 ## The Real-Time Intelligence Shift
 
-The next generation of supply chain platforms — like Astra Flow — eliminates detection lag entirely. By combining real-time GPS tracking with AI-powered anomaly detection, weather data integration, and predictive dead reckoning, these systems can identify disruptions as they begin and alert teams before the impact spreads.
+The next generation of supply chain platforms — like Waystone — eliminates detection lag entirely. By combining real-time GPS tracking with AI-powered anomaly detection, weather data integration, and predictive dead reckoning, these systems can identify disruptions as they begin and alert teams before the impact spreads.
 
 When a driver's speed drops unexpectedly, when a route segment enters a severe weather zone, when network connectivity is lost and GPS pings stop — these signals are detected in seconds, not hours. The shift from reactive to proactive isn't just a technology upgrade; it's a fundamental change in how logistics operations work.
 
@@ -49,10 +49,10 @@ The age of invisible disruptions is ending. The question is whether your operati
     title: "How Dead Reckoning Keeps Driver Tracking Accurate Between GPS Pings",
     excerpt: "When a driver goes offline, most tracking systems go blind. Dead reckoning uses math to predict position — here's how it works.",
     category: "Engineering",
-    author: "Astra Flow Team",
+    author: "Waystone Team",
     date: "2025-04-10",
     readingTime: "5 min read",
-    content: `GPS tracking is the backbone of modern logistics. But what happens when the signal drops? In dense urban areas, mountain passes, tunnels, or during network outages, GPS pings stop. For most tracking platforms, this means a blank screen and a worried dispatcher. Astra Flow handles this differently using a technique called dead reckoning.
+    content: `GPS tracking is the backbone of modern logistics. But what happens when the signal drops? In dense urban areas, mountain passes, tunnels, or during network outages, GPS pings stop. For most tracking platforms, this means a blank screen and a worried dispatcher. Waystone handles this differently using a technique called dead reckoning.
 
 ## What Is Dead Reckoning?
 
@@ -65,9 +65,9 @@ lat₂ = lat₁ + (v × t / 3600) × cos(θ) / 111.32
 lon₂ = lon₁ + (v × t / 3600) × sin(θ) / (111.32 × cos(lat₁))
 \`\`\`
 
-This is a simplified version. Astra Flow's implementation uses the Haversine formula for greater accuracy on curved Earth surfaces, accounting for the varying distance between longitude lines at different latitudes.
+This is a simplified version. Waystone's implementation uses the Haversine formula for greater accuracy on curved Earth surfaces, accounting for the varying distance between longitude lines at different latitudes.
 
-## How Astra Flow Implements It
+## How Waystone Implements It
 
 When a driver's GPS signal is lost (detected after 30 seconds of no pings), the dead reckoning engine activates. It takes the last known position, speed, and heading and begins generating predicted positions every 10 seconds.
 
@@ -83,7 +83,7 @@ With dead reckoning, dispatchers maintain continuous visibility. The predicted p
 
 ## The Accuracy Trade-off
 
-Dead reckoning assumes constant speed and heading, which is rarely true in practice. Drivers slow down, stop at signals, and turn. This is why Astra Flow limits prediction to short durations and clearly communicates confidence levels. The system also retroactively corrects the track when the driver reconnects, stitching the predicted path with the actual resumed positions to maintain an accurate historical record.
+Dead reckoning assumes constant speed and heading, which is rarely true in practice. Drivers slow down, stop at signals, and turn. This is why Waystone limits prediction to short durations and clearly communicates confidence levels. The system also retroactively corrects the track when the driver reconnects, stitching the predicted path with the actual resumed positions to maintain an accurate historical record.
 
 For logistics operations, imperfect visibility is infinitely better than no visibility at all. Dead reckoning bridges the gap between GPS pings and keeps the control tower operational even when networks aren't.`
   },
@@ -92,7 +92,7 @@ For logistics operations, imperfect visibility is infinitely better than no visi
     title: "Cold Chain Logistics: The $35B Problem Pharma Can't Ignore",
     excerpt: "Temperature excursions during pharma transport cost the industry $35 billion annually. Real-time monitoring is no longer optional.",
     category: "Life Sciences",
-    author: "Astra Flow Team",
+    author: "Waystone Team",
     date: "2025-04-05",
     readingTime: "6 min read",
     content: `The pharmaceutical cold chain is one of the most demanding logistics challenges in existence. Vaccines, biologics, and temperature-sensitive medications require strict temperature maintenance — typically 2-8°C — from manufacturing facility to patient. A single temperature excursion can render an entire shipment worthless, and the financial impact is staggering: the pharmaceutical industry loses an estimated $35 billion annually to temperature-related logistics failures.
@@ -107,7 +107,7 @@ The challenge is that traditional compliance relies on passive temperature logge
 
 Modern cold chain monitoring integrates IoT temperature sensors with real-time tracking platforms. When a temperature reading drifts outside the acceptable range, an alert fires immediately — not hours or days later. This enables interventions that were previously impossible: redirecting a shipment to the nearest temperature-controlled facility, activating backup cooling, or rejecting a compromised batch before it enters the distribution chain.
 
-Astra Flow's approach combines GPS location tracking with temperature monitoring data to create a unified view. Dispatchers can see not just where a cold chain shipment is, but what temperature it's experiencing, whether the route ahead poses temperature risks (based on weather data), and whether the delivery window can still be met.
+Waystone's approach combines GPS location tracking with temperature monitoring data to create a unified view. Dispatchers can see not just where a cold chain shipment is, but what temperature it's experiencing, whether the route ahead poses temperature risks (based on weather data), and whether the delivery window can still be met.
 
 ## The Economics of Prevention
 
@@ -126,10 +126,10 @@ For pharmaceutical companies, the message is clear: passive monitoring is no lon
     title: "Building a Real-Time Control Tower with Socket.IO and Supabase",
     excerpt: "How we built sub-second logistics updates using WebSockets, Supabase real-time, and a FastAPI backend.",
     category: "Engineering",
-    author: "Astra Flow Team",
+    author: "Waystone Team",
     date: "2025-03-28",
     readingTime: "7 min read",
-    content: `When we set out to build Astra Flow's control tower dashboard, the core requirement was simple to state and hard to build: every driver update, every alert, every status change must appear on the dispatcher's screen within one second of occurring. No page refreshes. No polling. Sub-second, persistent, reliable real-time.
+    content: `When we set out to build Waystone's control tower dashboard, the core requirement was simple to state and hard to build: every driver update, every alert, every status change must appear on the dispatcher's screen within one second of occurring. No page refreshes. No polling. Sub-second, persistent, reliable real-time.
 
 ## The Architecture
 
@@ -166,7 +166,7 @@ The result is a control tower that genuinely feels live. When a driver moves, th
     title: "Weather Intelligence in Logistics: Beyond Just Checking the Forecast",
     excerpt: "How weather data integration into route planning can prevent 23% of weather-related delivery failures.",
     category: "Product",
-    author: "Astra Flow Team",
+    author: "Waystone Team",
     date: "2025-03-20",
     readingTime: "5 min read",
     content: `Weather is the single largest uncontrollable variable in logistics. According to the Federal Highway Administration, weather-related events cause approximately 21% of all highway delays, and adverse conditions contribute to roughly 1.2 million crashes annually in the US alone. In India, monsoon seasons regularly disrupt supply chains for months, with flooding, visibility reduction, and road damage creating cascading delays.
@@ -177,13 +177,13 @@ Most logistics operations "check the weather" the same way you do before leaving
 
 ## Route-Segment Weather Scoring
 
-Astra Flow takes a fundamentally different approach. Instead of checking weather at a single point, it evaluates weather conditions for every 30km segment of a route. Using the Open-Meteo API (which provides free, high-resolution weather data), the system fetches current and forecasted conditions at multiple points along the planned route.
+Waystone takes a fundamentally different approach. Instead of checking weather at a single point, it evaluates weather conditions for every 30km segment of a route. Using the Open-Meteo API (which provides free, high-resolution weather data), the system fetches current and forecasted conditions at multiple points along the planned route.
 
 Each segment receives a weather risk score based on four factors: precipitation intensity (heavy rain reduces safe speeds by 20-40%), wind speed (crosswinds above 60 km/h are hazardous for high-profile vehicles), visibility (fog below 200m requires speed reduction), and temperature (extreme heat affects tire safety; freezing conditions affect road grip).
 
 ## Automatic ETA Adjustment
 
-When weather risk is detected on route segments, Astra Flow automatically adjusts the ETA. The adjustment formula accounts for the specific type of weather impact: rain reduces estimated speed by 15-30% on affected segments, fog reduces it by 25-40%, and severe conditions can trigger reroute recommendations entirely.
+When weather risk is detected on route segments, Waystone automatically adjusts the ETA. The adjustment formula accounts for the specific type of weather impact: rain reduces estimated speed by 15-30% on affected segments, fog reduces it by 25-40%, and severe conditions can trigger reroute recommendations entirely.
 
 This means dispatchers and customers see realistic delivery windows, not optimistic estimates that ignore the 100km of heavy rain between the driver and the destination.
 
@@ -193,7 +193,7 @@ The most valuable capability is proactive rerouting. When severe weather is fore
 
 ## The Impact
 
-Early data from Astra Flow deployments shows that weather-aware routing reduces weather-related delivery failures by 23% and improves ETA accuracy during adverse conditions by 31%. For perishable goods and time-sensitive pharmaceutical shipments, this level of improvement directly translates to reduced spoilage and better patient outcomes.
+Early data from Waystone deployments shows that weather-aware routing reduces weather-related delivery failures by 23% and improves ETA accuracy during adverse conditions by 31%. For perishable goods and time-sensitive pharmaceutical shipments, this level of improvement directly translates to reduced spoilage and better patient outcomes.
 
 Weather will always be uncontrollable. But its impact on logistics operations doesn't have to be. The technology to transform weather from an unmanaged risk into a calculated, mitigated factor exists today — and the cost of ignoring it grows with every late delivery and every spoiled shipment.`
   },
@@ -202,7 +202,7 @@ Weather will always be uncontrollable. But its impact on logistics operations do
     title: "The Last Mile Problem: Why the Final 30km Breaks Most Supply Chains",
     excerpt: "The last 30km of delivery accounts for 53% of total shipping costs. Here's why it's so hard and what can be done.",
     category: "Industry Insights",
-    author: "Astra Flow Team",
+    author: "Waystone Team",
     date: "2025-03-12",
     readingTime: "6 min read",
     content: `In logistics, "the last mile" is a misnomer. The actual challenge isn't a single mile — it's the final 30 kilometers of a delivery, where the controlled environment of highways and distribution centers gives way to the chaos of urban streets, residential areas, and the unpredictable behavior of the last human in the chain: the recipient.
@@ -221,7 +221,7 @@ In the last 30km, the dynamics change completely. Speed varies from 60 km/h to 0
 
 ## The 30km Segment Model
 
-Astra Flow addresses this by breaking every route into 30km operational segments, with special attention to the final segment. Each segment has its own ETA, risk score, weather assessment, and traffic evaluation. But the final segment gets additional treatment.
+Waystone addresses this by breaking every route into 30km operational segments, with special attention to the final segment. Each segment has its own ETA, risk score, weather assessment, and traffic evaluation. But the final segment gets additional treatment.
 
 Stop detection algorithms distinguish between delivery stops (speed = 0 for 2-10 minutes at a location near a delivery address) and non-delivery stops (traffic signals, rest breaks, breakdowns). This automated classification means dispatchers can see exactly how many deliveries have been completed without manual check-ins from drivers.
 

@@ -1,5 +1,5 @@
 -- ============================================
--- ASTRA FLOW — Supabase PostgreSQL Schema
+-- WAYSTONE — Supabase PostgreSQL Schema
 -- ============================================
 
 -- Shipments

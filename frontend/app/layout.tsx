@@ -1,34 +1,33 @@
 import type { Metadata } from "next";
-import "./globals.css";
+import { Overpass, Overpass_Mono } from "next/font/google";
 import "leaflet/dist/leaflet.css";
-import ClientShell from "@/components/layout/ClientShell";
+import "./globals.css";
 import ThemeProvider from "@/components/ui/ThemeProvider";
 
+const overpass = Overpass({ subsets: ["latin"], variable: "--font-overpass", display: "swap" });
+const overpassMono = Overpass_Mono({ subsets: ["latin"], variable: "--font-overpass-mono", display: "swap" });
+
 export const metadata: Metadata = {
-  title: "Astra Flow — AI-Powered Supply Chain Intelligence",
+  title: "Waystone: live freight tracking, marked every 30 km",
   description:
-    "Real-time logistics tracking, AI disruption detection, and proactive rerouting.",
+    "Waystone tracks every truck from a phone link, splits each route into 30 km segments, and tells dispatch when something goes wrong.",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+const themeScript = `try{if(localStorage.getItem("waystone-theme")==="dark")document.documentElement.setAttribute("data-theme","dark")}catch(e){}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      data-theme="light"
+      className={`${overpass.variable} ${overpassMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
-          rel="stylesheet"
-        />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen">
-        <ThemeProvider>
-          <ClientShell>{children}</ClientShell>
-        </ThemeProvider>
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

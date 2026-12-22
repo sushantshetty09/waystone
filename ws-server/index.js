@@ -1,5 +1,5 @@
 /**
- * Astra Flow — WebSocket Relay Server
+ * Waystone — WebSocket Relay Server
  * Node.js + Socket.IO
  *
  * Handles real-time driver location pings and broadcasts to dashboard subscribers.
@@ -23,7 +23,7 @@ const httpServer = createServer((req, res) => {
   // Health check endpoint
   if (req.url === "/health") {
     res.writeHead(200, { "Content-Type": "application/json" });
-    res.end(JSON.stringify({ status: "ok", service: "astra-flow-ws" }));
+    res.end(JSON.stringify({ status: "ok", service: "waystone-ws" }));
     return;
   }
   res.writeHead(404);
@@ -286,5 +286,5 @@ function haversineDistance(lat1, lng1, lat2, lng2) {
 }
 
 httpServer.listen(PORT, () => {
-  console.log(`[WS] Astra Flow WebSocket server running on port ${PORT}`);
+  console.log(`[WS] Waystone WebSocket server running on port ${PORT}`);
 });

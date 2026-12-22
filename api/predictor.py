@@ -1,5 +1,5 @@
 """
-Location Prediction Engine for Astra Flow.
+Location Prediction Engine for Waystone.
 Uses haversine-based projection from last known position, speed, and heading.
 This is real physics: distance = speed * time, projected via bearing.
 """

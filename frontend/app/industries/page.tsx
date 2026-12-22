@@ -1,45 +1,36 @@
+import type { Metadata } from "next";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import type { Metadata } from "next";
-import { ShoppingCart, Pill, Car, Package, Snowflake, Truck } from "lucide-react";
+import PageHeader from "@/components/layout/PageHeader";
 
-export const metadata: Metadata = { title: "Industries \u2014 Astra Flow", description: "Astra Flow powers logistics across retail, pharma, automotive, e-commerce, cold chain, and 3PL." };
+export const metadata: Metadata = {
+  title: "Industries | Waystone",
+  description: "How retail, pharma, automotive, e-commerce, cold chain and 3PL teams use Waystone.",
+};
 
 const industries = [
-  { icon: ShoppingCart, title: "Retail & FMCG", desc: "Last-mile delivery optimization, demand-driven routing, and real-time customer ETAs for omnichannel fulfillment." },
-  { icon: Pill, title: "Pharmaceuticals", desc: "Temperature-sensitive shipment monitoring, regulatory compliance tracking, and chain-of-custody visibility." },
-  { icon: Car, title: "Automotive", desc: "Just-in-time parts delivery, assembly line supply coordination, and multi-tier supplier visibility." },
-  { icon: Package, title: "E-commerce", desc: "High-volume order tracking, carrier integration, and automated delay notifications to end customers." },
-  { icon: Snowflake, title: "Cold Chain", desc: "Real-time temperature monitoring, spoilage risk alerts, and compliance documentation for perishable goods." },
-  { icon: Truck, title: "3PL & Freight", desc: "Multi-client fleet management, cross-dock optimization, and unified visibility across carrier networks." },
+  { title: "Retail and FMCG", desc: "See which store deliveries will be late while there is still time to move staff or stock." },
+  { title: "Pharmaceuticals", desc: "Keep a time-stamped record of where a consignment was, including any stretch without signal." },
+  { title: "Automotive", desc: "Give the line warning when a just-in-time load slows down, not when it fails to show up." },
+  { title: "E-commerce", desc: "Send each driver a link and follow the whole day's linehaul on one map." },
+  { title: "Cold chain", desc: "Long stops matter most when the load is perishable. Get a warning at 45 minutes." },
+  { title: "3PL and freight", desc: "Track drivers from any carrier, since all they need is a phone with a browser." },
 ];
 
 export default function IndustriesPage() {
   return (
     <>
       <Navbar />
-      <main className="pt-24 pb-20">
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-16">
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-4">
-              Built for Every Industry
-            </h1>
-            <p className="text-lg text-[var(--text-secondary)] max-w-2xl mx-auto">
-              From retail to pharma, Astra Flow adapts to the unique challenges of your supply chain.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {industries.map((ind) => (
-              <div key={ind.title} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-6 hover-lift">
-                <div className="w-10 h-10 rounded-lg bg-[var(--accent)]/10 flex items-center justify-center mb-4">
-                  <ind.icon className="w-5 h-5 text-[var(--accent)]" />
-                </div>
-                <h2 className="text-lg font-bold mb-2 text-[var(--text)]">{ind.title}</h2>
-                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{ind.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
+      <main>
+        <PageHeader title="Whatever is in the truck" intro="The road is the same for everyone. What a late truck costs you is not." />
+        <div className="wrap grid gap-x-16 pb-24 md:grid-cols-2">
+          {industries.map((ind) => (
+            <section key={ind.title} className="border-t-2 border-[var(--border-strong)] pt-5 pb-12">
+              <h2 className="text-2xl font-extrabold tracking-[-0.03em]">{ind.title}</h2>
+              <p className="mt-2 text-[17px] text-[var(--text-secondary)] max-w-[46ch]">{ind.desc}</p>
+            </section>
+          ))}
+        </div>
       </main>
       <Footer />
     </>

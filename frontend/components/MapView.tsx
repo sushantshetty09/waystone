@@ -3,6 +3,9 @@
 import { useEffect, useRef, useMemo } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { baseTiles } from "@/lib/map-tiles";
+
+const COLORS = { driven: "#1f8a54", planned: "#2f6fbe", deviation: "#f6be00", offline: "#c9352b" };
 
 interface Shipment {
   origin_lat: number;
@@ -147,15 +150,7 @@ export default function MapView({
       zoomControl: true,
     });
 
-    // OpenStreetMap tiles
-    L.tileLayer(
-      "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-      {
-        attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-        maxZoom: 19,
-      }
-    ).addTo(map);
+    baseTiles().addTo(map);
 
     mapRef.current = map;
 
@@ -176,7 +171,7 @@ export default function MapView({
     );
 
     const polyline = L.polyline(routePoints, {
-      color: "#8b949e",
+      color: COLORS.planned,
       weight: 3,
       dashArray: "8, 6",
       opacity: 0.7,
@@ -191,30 +186,30 @@ export default function MapView({
     // Origin marker (A)
     L.circleMarker([shipment.origin_lat, shipment.origin_lng], {
       radius: 8,
-      fillColor: "#e6edf3",
+      fillColor: "#ffffff",
       fillOpacity: 1,
-      color: "#21262d",
+      color: "#17191b",
       weight: 2,
     })
-      .bindTooltip("A · Origin", { permanent: false })
+      .bindTooltip("Origin", { permanent: false })
       .addTo(map);
 
     // Destination marker (B)
     L.circleMarker([shipment.dest_lat, shipment.dest_lng], {
       radius: 8,
-      fillColor: "#e6edf3",
+      fillColor: "#ffffff",
       fillOpacity: 1,
-      color: "#21262d",
+      color: "#17191b",
       weight: 2,
     })
-      .bindTooltip("B · Destination", { permanent: false })
+      .bindTooltip("Destination", { permanent: false })
       .addTo(map);
 
     // Segment boundary markers
     segments.forEach((seg) => {
       L.circleMarker([seg.start_lat, seg.start_lng], {
         radius: 3,
-        fillColor: "#8b949e",
+        fillColor: COLORS.planned,
         fillOpacity: 0.6,
         color: "transparent",
         weight: 0,
@@ -235,22 +230,14 @@ export default function MapView({
       map.removeLayer(driverMarkerRef.current);
     }
 
-    const color = isOnline ? "#3fb950" : "#f85149";
+    const color = isOnline ? COLORS.driven : COLORS.offline;
     const tooltipText = isOnline
       ? `Last seen: ${new Date(lastPing.recorded_at).toLocaleTimeString()}`
-      : "PREDICTED";
+      : "Predicted position";
 
     const customIcon = L.divIcon({
-      className: "driver-custom-icon",
-      html: `<div style="
-        width: 16px;
-        height: 16px;
-        background-color: ${color};
-        border: 2px solid white;
-        border-radius: 50%;
-        box-shadow: 0 0 10px ${color};
-        animation: pulseMap 1.5s infinite;
-      "></div>`,
+      className: "",
+      html: `<div class="pin live" style="--pin:${color}"></div>`,
       iconSize: [16, 16],
       iconAnchor: [8, 8]
     });
@@ -307,13 +294,13 @@ export default function MapView({
       if (isNetworkDown) {
         const redDot = L.circleMarker([p.lat, p.lng], {
           radius: 5,
-          fillColor: "#f85149",
+          fillColor: COLORS.offline,
           fillOpacity: 0.9,
-          color: "#ff6b6b",
+          color: "#ffffff",
           weight: 1.5,
         })
           .bindTooltip(
-            `⚠ Network offline at ${new Date(p.recorded_at).toLocaleTimeString()}`,
+            `Network offline at ${new Date(p.recorded_at).toLocaleTimeString()}`,
             { permanent: false }
           )
           .addTo(map);
@@ -329,7 +316,7 @@ export default function MapView({
             [p.lat, p.lng],
           ],
           {
-            color: "#f85149",
+            color: COLORS.offline,
             weight: 2,
             dashArray: "4, 4",
             opacity: 0.6,
@@ -341,16 +328,16 @@ export default function MapView({
       prevIsNetworkDown = isNetworkDown;
     }
 
-    // Draw the actual path taken by the driver in bright cyan/teal
+    // Draw the actual path taken by the driver
     if (onRoutePoints.length > 0) {
       drivenLineRef.current = L.polyline(onRoutePoints, {
-        color: "#2DD4BF", // Teal-400
+        color: COLORS.driven,
         weight: 4,
         opacity: 0.8,
       }).addTo(map);
     }
 
-    // Draw deviated segments in grey
+    // Draw deviated segments
     if (deviatedPoints.length > 1) {
       const deviationSegments: L.LatLngExpression[][] = [];
       let currentSegment: L.LatLngExpression[] = [];
@@ -381,12 +368,12 @@ export default function MapView({
 
       for (const seg of deviationSegments) {
         const line = L.polyline(seg, {
-          color: "#6e7681",
+          color: COLORS.deviation,
           weight: 5,
           opacity: 0.85,
           dashArray: "6, 4",
         })
-          .bindTooltip("⤴ Route deviation (alternate path)", {
+          .bindTooltip("Off the planned route", {
             permanent: false,
             sticky: true,
           })
@@ -406,9 +393,9 @@ export default function MapView({
 
       const marker = L.circleMarker([ping.lat, ping.lng], {
         radius: 4,
-        fillColor: "#f85149",
+        fillColor: COLORS.offline,
         fillOpacity: 0.6,
-        color: "#e6edf3",
+        color: "#ffffff",
         weight: 1,
       })
         .bindTooltip("Predicted position", { permanent: false })
@@ -420,60 +407,13 @@ export default function MapView({
 
   return (
     <>
-      <div
-        ref={containerRef}
-        style={{ width: "100%", height: "100%", minHeight: "400px" }}
-      />
-      {/* Map Legend */}
+      <div ref={containerRef} className="h-full w-full" />
       <div className="map-legend">
-        <div className="legend-title">Route Legend</div>
-        <div className="legend-item">
-          <span
-            className="legend-line"
-            style={{ backgroundColor: "#2DD4BF" }}
-          />
-          <span>Actual driven path</span>
-        </div>
-        <div className="legend-item">
-          <span
-            className="legend-line"
-            style={{
-              backgroundColor: "#8b949e",
-              backgroundImage:
-                "repeating-linear-gradient(90deg, #8b949e 0px, #8b949e 6px, transparent 6px, transparent 12px)",
-            }}
-          />
-          <span>Planned route</span>
-        </div>
-        <div className="legend-item">
-          <span
-            className="legend-line"
-            style={{ backgroundColor: "#6e7681" }}
-          />
-          <span>Route deviation</span>
-        </div>
-        <div className="legend-item">
-          <span
-            className="legend-dot"
-            style={{ backgroundColor: "#f85149" }}
-          />
-          <span>Network offline</span>
-        </div>
-        <div className="legend-item">
-          <span
-            className="legend-dot"
-            style={{ backgroundColor: "#3fb950" }}
-          />
-          <span>Driver online</span>
-        </div>
+        <div className="legend-item"><span className="legend-line" style={{ background: COLORS.driven }} />Driven</div>
+        <div className="legend-item"><span className="legend-line" style={{ background: COLORS.planned }} />Planned</div>
+        <div className="legend-item"><span className="legend-line" style={{ background: COLORS.deviation }} />Off route</div>
+        <div className="legend-item"><span className="legend-dot" style={{ background: COLORS.offline }} />Offline or predicted</div>
       </div>
-      <style>{`
-        @keyframes pulseMap {
-          0% { box-shadow: 0 0 0 0 rgba(63, 185, 80, 0.7); }
-          70% { box-shadow: 0 0 0 10px rgba(63, 185, 80, 0); }
-          100% { box-shadow: 0 0 0 0 rgba(63, 185, 80, 0); }
-        }
-      `}</style>
     </>
   );
 }

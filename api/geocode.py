@@ -16,7 +16,7 @@ _nominatim_lock = asyncio.Lock()
 
 NOMINATIM_URL = "https://nominatim.openstreetmap.org"
 OSRM_URL = "https://router.project-osrm.org"
-USER_AGENT = "AstraFlow/1.0 (logistics-tracking)"
+USER_AGENT = "Waystone/1.0 (logistics-tracking)"
 
 
 async def _rate_limit_nominatim():
