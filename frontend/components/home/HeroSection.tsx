@@ -11,6 +11,7 @@ export default function HeroSection() {
             Send a driver a link. Waystone follows the trip from their phone, marks the route in
             30&nbsp;km segments, and warns dispatch when a truck stops, drops offline or runs late.
           </p>
+          <img src="/icon.svg" width={72} height={72} alt="Waystone logo" className="mt-8" />
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href="/dashboard" className="btn btn-primary">Open control tower</Link>
             <Link href="/features" className="btn btn-outline">See how it works</Link>
