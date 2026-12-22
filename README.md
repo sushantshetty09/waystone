@@ -2,123 +2,162 @@
 
 Live freight tracking, marked every 30 km.
 
-Send a driver a link. Waystone follows the trip from their phone, splits the route into 30 km segments, and warns dispatch when a truck stops, drops offline or runs late.
+Send a driver a link. The driver taps **Start trip** on their phone, and Waystone follows the truck, splits the route into 30 km segments, and warns dispatch when a truck stops, drops offline or runs late.
 
-Waystone was previously called Astra Flow.
+## Screenshots
+
+| Control tower | Tracking | Staff sign-in |
+| --- | --- | --- |
+| ![Control tower](docs/screenshots/control-tower.png) | ![Tracking](docs/screenshots/tracking.png) | ![Sign in](docs/screenshots/sign-in.png) |
 
 ## What it does
 
-*   **Tracking from a phone link:** the driver opens a WhatsApp or SMS link and taps start. Nothing to install. Positions go out every 10 seconds.
-*   **Dead zones covered:** positions are saved on the phone while offline and sync on reconnect. The map shows a predicted position in the meantime.
-*   **Alerts with a reason:** warnings at 45 minutes without movement, critical at 2 hours, with weather and traffic checked first.
-*   **Control tower:** a fleet map, shipments, alerts and a war room for critical trips.
-*   **Shipment assistant:** ask about any shipment, powered by Google Gemini.
+- **Tracking from a phone link.** The driver opens a WhatsApp or SMS link and taps Start. Nothing to install. Positions are sent every 10 seconds.
+- **Dead zones covered.** Positions are saved on the phone while offline and sync when the signal returns. The map shows a predicted position in the meantime.
+- **Alerts with a reason.** Warnings at 45 minutes without movement and critical at 2 hours, with weather and road incidents checked first.
+- **Control tower.** A fleet map, shipment table, alerts and a war room for critical trips.
+- **Shipment assistant.** Staff can ask about any shipment. Answers come from Google Gemini through the server.
 
-## Technology Stack
+## Architecture
 
-Waystone utilizes a modern, decoupled microservices architecture:
+```mermaid
+flowchart LR
+    Driver["Driver phone<br/>(tracking link)"] -- "GPS pings (Socket.IO)" --> WS["Realtime relay<br/>Node.js + Socket.IO"]
+    Customer["Customer / tracking page"] -- "HTTPS" --> Web
+    Staff["Dispatch<br/>(staff sign-in)"] -- "HTTPS" --> Web
 
-### 1. Frontend (Control Tower & Driver App)
-*   **Framework:** [Next.js 14](https://nextjs.org/) (App Router)
-*   **Styling:** Tailwind CSS + Vanilla CSS Modules
-*   **Mapping:** Leaflet & React-Leaflet
-*   **Icons:** Lucide React
+    Web["Frontend<br/>Next.js 15 (App Router)"] -- "/api" --> API["API<br/>FastAPI (Python)"]
+    Web -- "/socket.io" --> WS
+    Web -- "sign-in" --> Auth["Supabase Auth"]
 
-### 2. Backend (Core API & AI Engine)
-*   **Framework:** [FastAPI](https://fastapi.tiangolo.com/) (Python)
-*   **AI Integration:** Google Gemini API
-*   **Database:** Supabase (PostgreSQL)
+    API -- "service key" --> DB[("Supabase<br/>PostgreSQL")]
+    WS -- "service key" --> DB
+    API -- "rule engine" --> DB
 
-### 3. WebSocket Server (Real-Time Relay)
-*   **Environment:** Node.js
-*   **Library:** Socket.IO
-*   **State:** Redis/In-memory caching for live coordinates
+    API --> Ext["External services<br/>Nominatim, OSRM,<br/>Open-Meteo, Overpass,<br/>Gemini"]
+    Web -. "map tiles" .-> OSM["OpenStreetMap"]
+```
 
----
+**How the pieces fit**
 
-## Getting Started (Local Development)
+- **Frontend** (`frontend/`): the control tower, tracking page, driver page and shipment form. It reaches the API and relay through same-origin rewrites.
+- **API** (`api/`): shipments, geocoding, routing, weather, traffic, the shipment assistant and a background rule engine that raises alerts. Staff-only routes check the caller's sign-in with Supabase.
+- **Realtime relay** (`ws-server/`): receives driver pings, validates them, saves them and broadcasts them to anyone watching that shipment.
+- **Database** (`supabase/`): row-level security is on and public access is off. Only the backend's service key can read or write data.
+
+## Security
+
+- Driver phone numbers and share tokens are never sent to public pages.
+- Dispatch functions require a staff sign-in. The API checks it with Supabase on every request.
+- All API inputs are validated. Public routes are rate limited. CORS only allows the listed sites.
+- Keys stay on the server. The Gemini key and the service key are never sent to the browser.
+- Security headers and a Content Security Policy are set on every page.
+
+## Technology stack
+
+| Part | Stack |
+| --- | --- |
+| Frontend | Next.js 15, React 18, Tailwind CSS v4, Leaflet, lucide-react, Supabase JS, socket.io-client |
+| API | FastAPI, httpx, Supabase Python client, pydantic |
+| Relay | Node.js, Socket.IO, Supabase JS |
+| Data | Supabase (PostgreSQL) |
+| Hosting | Netlify (frontend), Render (API and relay) |
+
+## Getting started
 
 ### Prerequisites
-*   Node.js (v18+)
-*   Python (3.10+)
-*   Supabase Account
-*   Google Gemini API Key
+- Node.js 20 or newer
+- Python 3.12
+- A Supabase project
+- A Google Gemini API key (optional, for the assistant)
 
-### 1. Clone the Repository
+### 1. Clone the repository
 ```bash
 git clone https://github.com/sushantshetty09/MAKSAD.git
 cd MAKSAD
 ```
 
-### 2. Setup the FastAPI Backend
+### 2. Set up the database
+Run `supabase/schema.sql` on a new Supabase project. For an existing project, run `supabase/migration_security_lockdown.sql` and `supabase/migration_add_contact_messages.sql`.
+
+### 3. Set up the API
 ```bash
 cd api
 python -m venv venv
 source venv/bin/activate  # On Windows use: venv\Scripts\activate
 pip install -r requirements.txt
 ```
-Create an `api/.env` file:
+Create `api/.env`:
 ```env
 SUPABASE_URL=your_supabase_url
 SUPABASE_SERVICE_KEY=your_supabase_service_key
+GEMINI_API_KEY=your_gemini_api_key
+ALLOWED_ORIGINS=http://localhost:3000
 ```
-Run the backend:
+Run it:
 ```bash
 uvicorn main:app --reload --port 8000
 ```
 
-### 3. Setup the WebSocket Server
+### 4. Set up the realtime relay
 ```bash
 cd ws-server
 npm install
 ```
-Create a `ws-server/.env` file with your Supabase credentials.
-Run the relay server:
+Create `ws-server/.env`:
+```env
+SUPABASE_URL=your_supabase_url
+SUPABASE_SERVICE_KEY=your_supabase_service_key
+ALLOWED_ORIGINS=http://localhost:3000
+```
+Run it:
 ```bash
 npm start
 ```
 
-### 4. Setup the Next.js Frontend
+### 5. Set up the frontend
 ```bash
 cd frontend
 npm install
 ```
-Create a `frontend/.env.local` file:
+Create `frontend/.env.local`:
 ```env
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
-NEXT_PUBLIC_API_URL=http://localhost:8000/api
+NEXT_PUBLIC_API_URL=/api
 NEXT_PUBLIC_WS_URL=http://localhost:3001
+BACKEND_URL=http://localhost:8000
+WS_URL=http://localhost:3001
 ```
-Start the Next.js development server:
+Run it:
 ```bash
 npm run dev
 ```
+Open `http://localhost:3000`.
 
-Visit `http://localhost:3000` to view the application!
+### 6. Create a staff account
+In Supabase, turn off **Allow new users to sign up** under Authentication. Add each staff member under Users, then set their **App Metadata** to `{"role": "staff"}`. Only these accounts can open the control tower or create shipments.
 
-### Security setup (once per Supabase project)
-1. Run `supabase/schema.sql` on a fresh project, or `supabase/migration_security_lockdown.sql` on an existing one. This removes the public read and write access.
-2. In Supabase, go to Authentication, turn off "Allow new users to sign up", and create each staff member under Users.
-3. For each staff member, set their **App Metadata** to `{"role": "staff"}`. Only these accounts can open the control tower or create shipments.
-4. Keep `SUPABASE_SERVICE_KEY` and `GEMINI_API_KEY` on the server only. Never put them in a `NEXT_PUBLIC_` variable.
+## Deployment
 
----
+- **Render:** `render.yaml` defines the API and relay. Set `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`, `GEMINI_API_KEY` and `ALLOWED_ORIGINS` in the Render dashboard.
+- **Netlify:** `netlify.toml` builds the frontend and forwards `/api` and `/socket.io` to the Render services.
 
-## Deployment (Render)
+The Render services and Netlify redirects still use their original `astra-flow-*` names. Renaming them gives them new addresses, so change both files together.
 
-Waystone deploys to [Render](https://render.com/) using the included `render.yaml` Blueprint.
+## Project structure
 
-1.  Connect your GitHub repository to Render.
-2.  Click **New +** -> **Blueprint**.
-3.  Select this repository. Render will automatically detect the 3 microservices.
-4.  Provide the requested environment variables (Supabase Keys, Gemini Keys) in the Render dashboard.
-5.  Deploy!
-
-> The Render services in `render.yaml` and the URLs in `netlify.toml` still use their original `astra-flow-*` names. Renaming them creates new services at new URLs, so change both files together if you do.
+```
+api/            FastAPI backend, rule engine, geocoding, weather, security
+frontend/       Next.js app: control tower, tracking, driver page, login
+ws-server/      Socket.IO realtime relay
+supabase/       Database schema and migrations
+docs/           Screenshots and documentation assets
+```
 
 ## Contributing
-Contributions are always welcome! Feel free to open a Pull Request or submit an Issue if you find a bug.
+
+This project is not open for contributions. See the license below.
 
 ## License
 
