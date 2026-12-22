@@ -114,18 +114,22 @@ ALTER TABLE driver_status_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE alerts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE tracking_sessions ENABLE ROW LEVEL SECURITY;
 
--- Allow service_role full access (backends use service key)
-CREATE POLICY "Service role full access" ON shipments FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Service role full access" ON route_segments FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Service role full access" ON location_pings FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Service role full access" ON driver_status_log FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Service role full access" ON alerts FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Service role full access" ON tracking_sessions FOR ALL USING (true) WITH CHECK (true);
+-- No policies: anon and authenticated roles have no access. The backend uses the
+-- service key, which bypasses RLS. See migration_security_lockdown.sql.
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
 
--- Allow anon key to read shipments and tracking sessions (for driver page)
-CREATE POLICY "Anon read shipments" ON shipments FOR SELECT USING (true);
-CREATE POLICY "Anon read tracking sessions" ON tracking_sessions FOR SELECT USING (true);
-CREATE POLICY "Anon read location pings" ON location_pings FOR SELECT USING (true);
-CREATE POLICY "Anon read alerts" ON alerts FOR SELECT USING (true);
-CREATE POLICY "Anon read route segments" ON route_segments FOR SELECT USING (true);
-CREATE POLICY "Anon read driver status" ON driver_status_log FOR SELECT USING (true);
+-- ============================================
+-- Contact form messages
+-- ============================================
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  company TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- No policies on purpose: only the backend's service key can read or write,
+-- so the public anon key never exposes people's names and emails.
+ALTER TABLE contact_messages ENABLE ROW LEVEL SECURITY;

@@ -10,6 +10,7 @@ require("dotenv").config();
 const { createServer } = require("http");
 const { Server } = require("socket.io");
 const { createClient } = require("@supabase/supabase-js");
+const { validatePing, validateTrackingId } = require("./validate");
 
 const PORT = process.env.PORT || 3001;
 
@@ -30,11 +31,18 @@ const httpServer = createServer((req, res) => {
   res.end();
 });
 
+// Only these sites may open a socket from a browser (comma-separated)
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "http://localhost:3000")
+  .split(",")
+  .map((o) => o.trim())
+  .filter(Boolean);
+
 const io = new Server(httpServer, {
   cors: {
-    origin: "*", // Restrict in production to Vercel domain
+    origin: ALLOWED_ORIGINS,
     methods: ["GET", "POST"],
   },
+  maxHttpBufferSize: 10 * 1024, // pings are tiny; refuse anything large
   pingInterval: 30000, // 30s heartbeat
   pingTimeout: 60000, // 60s timeout → mark as offline
 });
@@ -50,18 +58,18 @@ io.on("connection", (socket) => {
    * Payload: { tracking_id, share_token, lat, lng, speed_kmh, heading }
    */
   socket.on("driver:ping", async (data) => {
-    const { tracking_id, share_token, lat, lng, speed_kmh, heading, network_status, buffered_at } = data;
-
-    if (!tracking_id || !share_token || lat == null || lng == null) {
-      socket.emit("error", { message: "Missing required fields" });
+    const parsed = validatePing(data);
+    if (parsed.error) {
+      socket.emit("error", { message: parsed.error });
       return;
     }
+    const { tracking_id, share_token, lat, lng, speed_kmh, heading, network_status, buffered_at } = parsed.value;
 
     try {
       // Validate share token
       const { data: sessions, error: sessionError } = await supabase
         .from("tracking_sessions")
-        .select("*, shipments(id, status)")
+        .select("*, shipments(id, status, tracking_id)")
         .eq("share_token", share_token)
         .limit(1);
 
@@ -71,6 +79,12 @@ io.on("connection", (socket) => {
       }
 
       const session = sessions[0];
+
+      // A token only works for its own shipment
+      if (session.shipments?.tracking_id !== tracking_id) {
+        socket.emit("error", { message: "Invalid share token" });
+        return;
+      }
 
       if (!session.active) {
         socket.emit("tracking:stopped", {
@@ -90,10 +104,10 @@ io.on("connection", (socket) => {
         shipment_id,
         lat,
         lng,
-        speed_kmh: speed_kmh || 0,
-        heading: heading || 0,
+        speed_kmh,
+        heading,
         is_predicted: false,
-        network_status: network_status || "online",
+        network_status,
       };
       // If this was a buffered ping, use the original timestamp
       if (buffered_at) {
@@ -149,10 +163,10 @@ io.on("connection", (socket) => {
         shipment_id,
         lat,
         lng,
-        speed_kmh: speed_kmh || 0,
-        heading: heading || 0,
+        speed_kmh,
+        heading,
         is_predicted: false,
-        network_status: network_status || "online",
+        network_status,
         recorded_at: buffered_at || new Date().toISOString(),
       });
     } catch (err) {
@@ -166,13 +180,10 @@ io.on("connection", (socket) => {
    * Payload: { tracking_id }
    */
   socket.on("dashboard:subscribe", (data) => {
-    const { tracking_id } = data;
+    const tracking_id = validateTrackingId(data?.tracking_id);
     if (!tracking_id) return;
 
     socket.join(tracking_id);
-    console.log(
-      `[WS] Dashboard subscribed to ${tracking_id} (socket: ${socket.id})`
-    );
   });
 
   /**

@@ -89,7 +89,6 @@ NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 NEXT_PUBLIC_API_URL=http://localhost:8000/api
 NEXT_PUBLIC_WS_URL=http://localhost:3001
-NEXT_PUBLIC_GEMINI_KEY=your_gemini_api_key
 ```
 Start the Next.js development server:
 ```bash
@@ -97,6 +96,12 @@ npm run dev
 ```
 
 Visit `http://localhost:3000` to view the application!
+
+### Security setup (once per Supabase project)
+1. Run `supabase/schema.sql` on a fresh project, or `supabase/migration_security_lockdown.sql` on an existing one. This removes the public read and write access.
+2. In Supabase, go to Authentication, turn off "Allow new users to sign up", and create each staff member under Users.
+3. For each staff member, set their **App Metadata** to `{"role": "staff"}`. Only these accounts can open the control tower or create shipments.
+4. Keep `SUPABASE_SERVICE_KEY` and `GEMINI_API_KEY` on the server only. Never put them in a `NEXT_PUBLIC_` variable.
 
 ---
 
@@ -115,3 +120,6 @@ Waystone deploys to [Render](https://render.com/) using the included `render.yam
 ## Contributing
 Contributions are always welcome! Feel free to open a Pull Request or submit an Issue if you find a bug.
 
+## License
+
+Copyright (c) 2026 Sushant. You may use Waystone, but you may not modify, redistribute or create derivative works from it without written permission. See [LICENSE](LICENSE).

@@ -10,13 +10,10 @@ interface ShipmentInfo {
   tracking_id: string;
   origin: string;
   destination: string;
-  driver_phone: string;
 }
 
 interface SessionInfo {
   active: boolean;
-  share_token: string;
-  shipment_id: string;
 }
 
 /** A buffered GPS ping waiting to be sent */
@@ -455,9 +452,7 @@ export default function DriverTrackingPage() {
     // Call API to stop tracking
     if (shipment) {
       try {
-        await apiPost(
-          `/shipment/${shipment.tracking_id}/stop-tracking`
-        );
+        await apiPost(`/driver/${shareToken}/stop`);
       } catch {
         // Best effort
       }

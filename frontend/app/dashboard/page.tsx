@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { apiGet } from "@/lib/api";
+import StaffGate from "@/components/ui/StaffGate";
 import Logo from "@/components/ui/Logo";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { SkeletonTable } from "@/components/ui/SkeletonLoader";
@@ -74,7 +75,7 @@ function MapSkeleton() {
   return <div className="skeleton h-full w-full" />;
 }
 
-export default function DashboardPage() {
+function DashboardContent() {
   const router = useRouter();
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [shipments, setShipments] = useState<Shipment[]>([]);
@@ -129,11 +130,7 @@ export default function DashboardPage() {
     loadData();
     const clock = setInterval(() => setNow(new Date()), 1000);
     const data = setInterval(loadData, 30000);
-    const channel = supabase.channel("dashboard-alerts").on("postgres_changes", { event: "INSERT", schema: "public", table: "alerts" }, (payload) => {
-      setAlerts((prev) => [payload.new as Alert, ...prev].slice(0, 50));
-      loadData();
-    }).subscribe();
-    return () => { clearInterval(clock); clearInterval(data); supabase.removeChannel(channel); };
+    return () => { clearInterval(clock); clearInterval(data); };
   }, [loadData]);
 
   const filteredAlerts = alertFilter === "all" ? alerts : alerts.filter((a) => a.severity === alertFilter);
@@ -256,6 +253,7 @@ export default function DashboardPage() {
             </div>
             <div className="flex items-center gap-1 sm:gap-2">
               {searchField("search-top", "hidden w-56 md:block")}
+              <button type="button" onClick={async () => { await supabase.auth.signOut(); router.replace("/login"); }} className="btn btn-outline btn-sm">Sign out</button>
               <button type="button" onClick={() => setWarRoomOpen(true)} className="btn btn-stop btn-sm"><AlertTriangle className="h-4 w-4" /><span className="max-sm:sr-only">War room</span></button>
               <button type="button" onClick={() => goTo("section-alerts")} className="icon-btn relative" aria-label={`Alerts, ${unresolvedCount} open`}>
                 <Bell className="h-[18px] w-[18px]" />
@@ -391,5 +389,13 @@ export default function DashboardPage() {
 
       <AssistantChat initialPrompt={assistantPrompt} onClose={() => setAssistantPrompt(undefined)} />
     </>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <StaffGate>
+      <DashboardContent />
+    </StaffGate>
   );
 }

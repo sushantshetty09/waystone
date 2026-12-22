@@ -16,7 +16,6 @@ interface Shipment {
   id: string;
   tracking_id: string;
   driver_name: string;
-  driver_phone: string;
   origin: string;
   destination: string;
   origin_lat: number;
@@ -99,6 +98,7 @@ export default function TrackingPage() {
   } | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const prevStatus = useRef<string>("");
+  const [isStaff, setIsStaff] = useState(false);
 
   const loadData = useCallback(async () => {
     try {
@@ -177,43 +177,7 @@ export default function TrackingPage() {
       loadData();
     });
 
-    // Supabase Realtime
-    const pingChannel = supabase
-      .channel(`pings-${trackingId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "location_pings",
-        },
-        (payload) => {
-          const ping = payload.new as LocationPing & {
-            shipment_id: string;
-          };
-          if (ping.is_predicted) {
-            setPredictionTrail((prev) => [...prev, ping]);
-          } else {
-            setLastPing(ping);
-          }
-        }
-      )
-      .subscribe();
-
-    const alertChannel = supabase
-      .channel(`alerts-${trackingId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "alerts",
-        },
-        (payload) => {
-          setAlerts((prev) => [payload.new as AlertItem, ...prev]);
-        }
-      )
-      .subscribe();
+    const alertPoll = setInterval(loadData, 30000);
 
     // Refresh weather every 5 min
     const weatherInterval = setInterval(async () => {
@@ -234,10 +198,13 @@ export default function TrackingPage() {
       clearInterval(weatherInterval);
       socket.off("location:update");
       socket.disconnect();
-      supabase.removeChannel(pingChannel);
-      supabase.removeChannel(alertChannel);
+      clearInterval(alertPoll);
     };
   }, [trackingId, loadData]);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setIsStaff(data.session?.user.app_metadata?.role === "staff"));
+  }, []);
 
   async function handleStopTracking() {
     if (!shipment) return;
@@ -317,10 +284,10 @@ export default function TrackingPage() {
           <dl className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[15px]">
             <dt className="text-[var(--text-muted)]">Arrives</dt><dd className="font-bold">{eta}</dd>
             <dt className="text-[var(--text-muted)]">Last position</dt><dd>{lastPing ? formatTimeAgo(lastPing.recorded_at) : "None yet"}</dd>
-            <dt className="text-[var(--text-muted)]">Driver</dt><dd>{shipment.driver_name || "Not named"}, <a className="text-link" href={`tel:${shipment.driver_phone}`}>{shipment.driver_phone}</a></dd>
+            <dt className="text-[var(--text-muted)]">Driver</dt><dd>{shipment.driver_name || "Not named"}</dd>
             <dt className="text-[var(--text-muted)]">Tracking ID</dt><dd className="font-mono">{shipment.tracking_id}</dd>
           </dl>
-          {canStop && <button type="button" className="btn btn-outline btn-sm mt-5" onClick={handleStopTracking}>Stop tracking</button>}
+          {canStop && isStaff && <button type="button" className="btn btn-outline btn-sm mt-5" onClick={handleStopTracking}>Stop tracking</button>}
         </section>
 
         {weather && (

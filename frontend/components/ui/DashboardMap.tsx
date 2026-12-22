@@ -269,6 +269,8 @@ export default function DashboardMap({ shipments, filter, onAskAssistant, fitAll
     if (!map || filtered.length === 0) return;
 
     clearDrivers();
+    let cancelled = false;
+    const originMarkers: L.Marker[] = [];
 
     const initDrivers = async () => {
       for (const s of filtered) {
@@ -276,6 +278,7 @@ export default function DashboardMap({ shipments, filter, onAskAssistant, fitAll
         const destCoord = destinationOf(s);
 
         let route = await fetchOSRMRoute(origin, destCoord);
+        if (cancelled) return;
         if (!route || route.length < 2) route = straightLineRoute(origin, destCoord);
 
         const color = statusColor(s);
@@ -284,7 +287,7 @@ export default function DashboardMap({ shipments, filter, onAskAssistant, fitAll
         // Origin/destination markers
         const originMarker = L.marker(origin, { icon: shipmentIcon(color) }).addTo(map);
         originMarker.bindTooltip(escapeHtml(s.origin), { direction: "top", className: "leaflet-tooltip-custom" });
-        layersRef.current.push(originMarker);
+        originMarkers.push(originMarker);
 
         // Route line
         const routeLine = L.polyline(route, {
@@ -398,7 +401,11 @@ export default function DashboardMap({ shipments, filter, onAskAssistant, fitAll
 
     initDrivers();
 
-    return () => { clearDrivers(); };
+    return () => {
+      cancelled = true;
+      originMarkers.forEach((m) => m.remove());
+      clearDrivers();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filtered.length, simMode, clearDrivers, buildPopup]);
 

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import { MessageCircleQuestion, Send, X } from "lucide-react";
+import { apiPost } from "@/lib/api";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -38,52 +39,12 @@ export default function AssistantChat({ initialPrompt, onClose }: AssistantChatP
       setLoading(true);
 
       try {
-        const apiKey = process.env.NEXT_PUBLIC_GEMINI_KEY;
-        if (!apiKey) {
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: "assistant",
-              content:
-                "Gemini API key not configured. Set NEXT_PUBLIC_GEMINI_KEY in your environment variables.",
-            },
-          ]);
-          setLoading(false);
-          return;
-        }
-
-        const systemPrompt =
-          "You are the shipment assistant for Waystone, an expert logistics analyst. Diagnose shipment delays, predict route risks, analyze supply chain bottlenecks. Be concise, precise, and professional.";
-
         const history = messagesRef.current;
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: systemPrompt }] },
-              contents: [
-                ...history.map((m) => ({
-                  role: m.role === "assistant" ? "model" : "user",
-                  parts: [{ text: m.content }],
-                })),
-                { role: "user", parts: [{ text: prompt }] },
-              ],
-            }),
-          }
-        );
-
-        if (!res.ok) {
-          throw new Error(`Gemini API error: ${res.status}`);
-        }
-
-        const data = await res.json();
-        const reply =
-          data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-          "I could not generate a response. Please try again.";
-
-        setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
+        const data = await apiPost<{ reply: string }>("/assistant/ask", {
+          prompt,
+          history: history.map((m) => ({ role: m.role, content: m.content })),
+        });
+        setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
       } catch (err) {
         setMessages((prev) => [
           ...prev,

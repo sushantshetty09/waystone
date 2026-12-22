@@ -1,41 +1,39 @@
+import { supabase } from "@/lib/supabase";
+
 const getApiBase = () => {
   return process.env.NEXT_PUBLIC_API_URL || "/api";
 };
 
-export async function apiGet<T>(endpoint: string): Promise<T> {
-  const res = await fetch(`${getApiBase()}${endpoint}`);
-  if (!res.ok) {
-    let msg = "API GET failed";
-    try {
-      const errData = await res.json();
-      msg = errData.detail || errData.message || msg;
-    } catch {
-      try {
-        msg = await res.text() || msg;
-      } catch {}
-    }
-    throw new Error(msg);
+/** Staff requests carry their sign-in token. Public requests send none. */
+async function authHeaders(): Promise<Record<string, string>> {
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function readError(res: Response): Promise<string> {
+  const fallback = "Something went wrong. Please try again.";
+  try {
+    const body = await res.json();
+    if (Array.isArray(body.detail)) return "Please check the form and try again.";
+    return body.detail || body.message || fallback;
+  } catch {
+    return fallback;
   }
+}
+
+export async function apiGet<T>(endpoint: string): Promise<T> {
+  const res = await fetch(`${getApiBase()}${endpoint}`, { headers: await authHeaders() });
+  if (!res.ok) throw new Error(await readError(res));
   return res.json();
 }
 
-export async function apiPost<T>(endpoint: string, body?: any): Promise<T> {
-  const options: RequestInit = {
+export async function apiPost<T>(endpoint: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${getApiBase()}${endpoint}`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-  };
-  if (body !== undefined) {
-    options.body = JSON.stringify(body);
-  }
-  
-  const url = `${getApiBase()}${endpoint}`;
-  const res = await fetch(url, options);
-  
-  console.log('Response status:', res.status, res.statusText);
-  if (!res.ok) {
-    const errBody = await res.text();
-    console.error('Response body:', errBody);
-    throw new Error(`HTTP ${res.status}: ${errBody}`);
-  }
+    headers: { "Content-Type": "application/json", ...(await authHeaders()) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(await readError(res));
   return res.json();
 }

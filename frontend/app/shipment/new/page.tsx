@@ -6,12 +6,13 @@ import { apiPost, apiGet } from "@/lib/api";
 import Link from "next/link";
 import { Check, Copy, Crosshair } from "lucide-react";
 import Logo from "@/components/ui/Logo";
+import StaffGate from "@/components/ui/StaffGate";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 
 interface GeoResult { lat: number; lng: number; display_name: string; }
 interface CreateResult { tracking_id: string; share_token: string; segment_count: number; total_distance_km: number; estimated_arrival: string; }
 
-export default function NewShipmentPage() {
+function NewShipmentContent() {
   const router = useRouter();
   const getSiteUrl = () => process.env.NEXT_PUBLIC_SITE_URL || (typeof window !== "undefined" ? window.location.origin : "");
   const [driverName, setDriverName] = useState("");
@@ -77,7 +78,7 @@ export default function NewShipmentPage() {
     setLoading(true); setError("");
     try {
       const data = await apiPost<CreateResult>("/shipment/create", {
-        driver_phone: `+91${driverPhone.trim()}`, driver_name: driverName.trim(),
+        driver_phone: `+91${driverPhone.replace(/\D/g, "")}`, driver_name: driverName.trim(),
         origin: origin.trim(), destination: destination.trim(),
       });
       setResult(data);
@@ -220,5 +221,13 @@ export default function NewShipmentPage() {
         </form>
       </main>
     </>
+  );
+}
+
+export default function NewShipmentPage() {
+  return (
+    <StaffGate>
+      <NewShipmentContent />
+    </StaffGate>
   );
 }
